@@ -18,6 +18,7 @@ Nguồn gốc: `DanangTrip_MoTaHeThong.pdf` (hồ sơ mô tả ban đầu) + b�
 | 7 | [05-ke-hoach-trien-khai-30-phan-tram.md](05-ke-hoach-trien-khai-30-phan-tram.md) | **Phạm vi 30% được phép làm trước**, backlog, tiêu chí nghiệm thu, demo |
 | 8 | [06-giao-dien.md](06-giao-dien.md) | Wireframe giao diện cơ bản cho từng chức năng (du khách, đối tác, admin) |
 | 9 | [07-api-chua-noi.md](07-api-chua-noi.md) | **Checklist** chức năng mới có giao diện demo, chưa nối backend API (tick khi làm xong) |
+| 10 | [architecture/05-dac-ta-co-che-agent.pdf](architecture/05-dac-ta-co-che-agent.pdf) | **Đặc tả cơ chế AI agent đang chạy**: OpenClaw + MCP đọc DB, skill, bảo mật, triển khai, hạn chế đã biết (5 trang) |
 
 ## Stack đã chốt
 **Backend:** Python 3.12 + FastAPI · PostgreSQL/PostGIS/pgvector · Redis · OpenClaw agents.
