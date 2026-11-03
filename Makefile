@@ -47,3 +47,20 @@ psql: ## Mở psql vào database
 
 clean: ## Tắt và XOÁ volume dữ liệu (mất DB!)
 	@read -p "Xoá toàn bộ dữ liệu DB? [y/N] " a && [ "$$a" = y ] && $(PROD) down -v
+
+# --- AI agent (OpenClaw + MCP) ---
+.PHONY: agent-db agent-mcp agent-setup agent-ask agent-test
+agent-db: ## Áp migration tạo schema `agent` + role agent_ro (DB dev ở localhost)
+	cd backend && set -a && . ../.env && set +a && .venv/bin/alembic upgrade head
+
+agent-mcp: ## Chạy MCP server trong Docker (HTTP + Bearer token)
+	$(COMPOSE) --profile agent up -d --build agent-mcp
+
+agent-setup: ## Đăng ký agent + MCP (HTTP, Docker) vào OpenClaw — chạy `make agent-mcp` trước
+	scripts/openclaw-setup.sh
+
+agent-ask: ## Hỏi agent: make agent-ask Q="Quán cà phê gần cầu Rồng?"
+	openclaw agent --agent danangtrip -m "$(Q)"
+
+agent-test: ## Thử nhanh các tool MCP (không cần OpenClaw)
+	cd backend && .venv/bin/python -m agent_mcp.selftest

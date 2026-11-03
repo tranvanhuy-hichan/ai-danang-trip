@@ -1,6 +1,6 @@
 # Kiến trúc Agent (OpenClaw)
 
-> **Giả định:** OpenClaw được dùng làm runtime agent (khai báo agent, skill, tool, bộ nhớ). Tài liệu này mô tả *thiết kế logic* độc lập runtime; khi triển khai, ánh xạ sang khái niệm tương ứng của OpenClaw (skill/tool/memory/session). Cần đối chiếu API thực tế của OpenClaw ở bước đầu tiên của sprint 1.
+> **Quyết định:** dùng **OpenClaw** (chạy sẵn trên máy, gateway cục bộ) làm runtime agent. Agent `danangtrip` có workspace ở `backend/agent_workspace/` (AGENTS.md, SOUL.md, skills); công cụ truy cập dữ liệu là **MCP server chỉ đọc** `backend/agent_mcp/` (role DB `agent_ro` + schema `agent`). Dữ liệu riêng của người dùng sẽ đi qua API backend có xác thực, không qua MCP. Tài liệu này mô tả *thiết kế logic*; tên skill `S-*` ánh xạ sang tool MCP: `search_pois`, `get_poi`, `get_events`, `search_knowledge`, `estimate_travel`, `db_query`.
 
 ## 1. Nguyên tắc thiết kế agent
 1. **Grounded:** agent chỉ thao tác trên dữ liệu lấy từ tool (POI thật, giờ thật). Không có "địa điểm do LLM nghĩ ra".

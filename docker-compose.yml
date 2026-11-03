@@ -36,6 +36,7 @@ services:
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET bắt buộc ở prod}
       GOOGLE_CLIENT_IDS: ${GOOGLE_CLIENT_IDS:-}
       CORS_ORIGINS: ${CORS_ORIGINS:?CORS_ORIGINS bắt buộc ở prod, vd https://app.example.com}
+      AGENT_DB_PASSWORD: ${AGENT_DB_PASSWORD:-}  # migration 0002 đặt mật khẩu role agent_ro
     expose: ["8000"]
 
   web:
@@ -59,6 +60,23 @@ services:
     environment:
       TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?CLOUDFLARE_TUNNEL_TOKEN bắt buộc}
     depends_on: [backend, web]
+
+  # --- AI agent: MCP server (DB chỉ đọc). Chạy: docker compose --profile agent up -d --build agent-mcp ---
+  # OpenClaw (chạy trên máy) nối tới http://127.0.0.1:${AGENT_MCP_PORT}/mcp kèm header Authorization: Bearer <AGENT_MCP_TOKEN>.
+  agent-mcp:
+    profiles: [agent]
+    build:
+      context: ./backend
+      dockerfile: agent_mcp/Dockerfile
+    container_name: danangtrip-agent-mcp
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      AGENT_DATABASE_URL: postgresql://agent_ro:${AGENT_DB_PASSWORD:-agent_ro_dev}@db:5432/${POSTGRES_DB:-danangtrip}
+      AGENT_MCP_TOKEN: "${AGENT_MCP_TOKEN:?AGENT_MCP_TOKEN bắt buộc (tạo bằng secrets.token_urlsafe(32))}"
+    ports:
+      - "127.0.0.1:${AGENT_MCP_PORT:-8765}:8765"   # chỉ nghe loopback, không mở ra ngoài
 
 volumes:
   pgdata:
