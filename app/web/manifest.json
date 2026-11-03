@@ -1,6 +1,6 @@
 {
-    "name": "danangtrip_app",
-    "short_name": "danangtrip_app",
+    "name": "DanangTrip AI",
+    "short_name": "DanangTrip",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

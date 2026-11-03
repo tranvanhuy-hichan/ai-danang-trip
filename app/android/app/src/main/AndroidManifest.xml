@@ -1,6 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application
-        android:label="danangtrip_app"
+        android:label="DanangTrip AI"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
