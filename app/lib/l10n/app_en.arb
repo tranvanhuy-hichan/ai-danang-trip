@@ -1,0 +1,123 @@
+{
+  "@@locale": "en",
+  "appName": "DanangTrip AI",
+  "slogan": "Plan Smart – Travel Better",
+  "navHome": "Home",
+  "navExplore": "Explore",
+  "navTrip": "Trip",
+  "navChat": "Chat",
+  "navMe": "Me",
+  "logIn": "Log in",
+  "signUp": "Sign up",
+  "email": "Email",
+  "password": "Password",
+  "continueWithGoogle": "Continue with Google",
+  "orDivider": "or",
+  "tryWithoutAccount": "Try without account",
+  "chooseLanguage": "Choose language",
+  "language": "Language",
+  "logout": "Log out",
+  "newTrip": "New trip",
+  "describeTrip": "Describe your trip",
+  "describeHint": "e.g. 2 adults + 1 toddler, 3 days, 15M VND, love seafood and beaches",
+  "whoTravelling": "Who's travelling?",
+  "adults": "Adults",
+  "children": "Children",
+  "stroller": "Stroller",
+  "whenAndBudget": "When & budget",
+  "startDate": "Start date",
+  "endDate": "End date",
+  "budgetTotal": "Total budget (VND)",
+  "interests": "Interests",
+  "pace": "Pace",
+  "paceRelaxed": "Relaxed",
+  "paceNormal": "Normal",
+  "paceBusy": "Busy",
+  "confirm": "Confirm",
+  "createPlan": "Create plan",
+  "next": "Next",
+  "back": "Back",
+  "cancel": "Cancel",
+  "save": "Save",
+  "retry": "Retry",
+  "loading": "Loading…",
+  "interestFood": "Food",
+  "interestBeach": "Beach",
+  "interestCulture": "Culture",
+  "interestHistory": "History",
+  "interestNature": "Nature",
+  "interestNightlife": "Nightlife",
+  "interestShopping": "Shopping",
+  "interestRelax": "Relaxation",
+  "stepOf": "Step {current} of {total}",
+  "@stepOf": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "dayN": "Day {n}",
+  "@dayN": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "daysCount": "{count} days",
+  "@daysCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "yourTrips": "Your trips",
+  "noTrips": "No trips yet",
+  "suggestedForYou": "Suggested for you",
+  "askGuideHint": "Ask the local guide…",
+  "send": "Send",
+  "localGuide": "Local guide",
+  "sponsored": "Sponsored",
+  "verifiedLocal": "Verified local",
+  "estimatedCost": "Estimated cost",
+  "whyThisPlace": "Why this place",
+  "tripSummary": "Trip summary",
+  "aiGeneratedNote": "Plans are drafted by AI. You can edit anything.",
+  "guestMode": "Guest mode",
+  "welcome": "Welcome",
+  "mockDataNote": "Demo data – not connected to the server yet",
+  "errorGeneric": "Something went wrong",
+  "addToTrip": "Add to trip",
+  "saved": "Saved",
+  "homeGreeting": "Hello!",
+  "homeSubtitle": "Let's explore Da Nang together!",
+  "searchHint": "Search places…",
+  "seeMore": "See more",
+  "filterAll": "All",
+  "photoCredits": "Photo credits",
+  "fullName": "Full name",
+  "forgotPassword": "Forgot password?",
+  "iAmA": "I am a…",
+  "roleTourist": "Traveler",
+  "roleMerchant": "Business partner",
+  "createAccount": "Create account",
+  "termsNote": "By continuing you agree to our Terms of Service and Privacy Policy.",
+  "continueWithApple": "Continue with Apple",
+  "roleTouristHint": "Plan trips and explore",
+  "roleMerchantHint": "List your place",
+  "errInvalidCredentials": "Incorrect email or password.",
+  "errEmailTaken": "An account with this email already exists.",
+  "errTooManyAttempts": "Too many attempts. Please try again in a few minutes.",
+  "errNetwork": "Can't reach the server. Check your connection and try again.",
+  "errAccountLocked": "This account has been locked.",
+  "errEmailInvalid": "Enter a valid email address.",
+  "errPasswordShort": "Password must be at least 8 characters.",
+  "errNameRequired": "Please enter your name.",
+  "errGoogleNotConfigured": "Google sign-in isn't set up yet.",
+  "errGoogleFailed": "Google sign-in failed. Please try again."
+}
