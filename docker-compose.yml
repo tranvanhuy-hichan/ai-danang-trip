@@ -22,5 +22,43 @@ services:
     ports:
       - "${REDIS_PORT:-6379}:6379"
 
+  # --- Triển khai: docker compose --profile prod up -d --build ---
+  backend:
+    profiles: [prod]
+    build: ./backend
+    container_name: danangtrip-backend
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      ENV: prod
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-danangtrip}:${POSTGRES_PASSWORD:-danangtrip}@db:5432/${POSTGRES_DB:-danangtrip}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET bắt buộc ở prod}
+      GOOGLE_CLIENT_IDS: ${GOOGLE_CLIENT_IDS:-}
+      CORS_ORIGINS: ${CORS_ORIGINS:?CORS_ORIGINS bắt buộc ở prod, vd https://app.example.com}
+    expose: ["8000"]
+
+  web:
+    profiles: [prod]
+    build:
+      context: ./app
+      args:
+        API_BASE_URL: ${API_BASE_URL:?API_BASE_URL bắt buộc, vd https://api.example.com/api/v1}
+        GOOGLE_WEB_CLIENT_ID: ${GOOGLE_WEB_CLIENT_ID:-}
+    container_name: danangtrip-web
+    restart: unless-stopped
+    expose: ["80"]
+
+  # Cloudflare Tunnel: không mở cổng ra Internet; HTTPS do Cloudflare lo.
+  cloudflared:
+    profiles: [prod]
+    image: cloudflare/cloudflared:latest
+    container_name: danangtrip-cloudflared
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?CLOUDFLARE_TUNNEL_TOKEN bắt buộc}
+    depends_on: [backend, web]
+
 volumes:
   pgdata:
