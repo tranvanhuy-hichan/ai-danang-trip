@@ -219,7 +219,8 @@ void main() {
 
   testWidgets('wizard: mô tả bằng lời -> AI hiểu và điền sẵn các trường', (tester) async {
     await open(tester);
-    await tapText(tester, 'New trip');
+    await tester.tap(find.byIcon(Icons.add_rounded).first); // nút + giữa thanh điều hướng
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, '2 adults + 1 toddler, 4 days, 15M, seafood and beaches, avoid long walks');
     await tester.tap(find.text('Fill in for me'));
     await tester.pumpAndSettle();

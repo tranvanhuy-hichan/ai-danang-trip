@@ -21,7 +21,7 @@ class RatingText extends StatelessWidget {
       ]);
 }
 
-/// Nhãn chữ nhỏ trên ảnh (Sponsored, Verified).
+/// Nhãn chữ nhỏ trên ảnh (Sponsored, Verified) - phong cách tag bo tròn tinh tế
 class PhotoTag extends StatelessWidget {
   const PhotoTag(this.label, {super.key, this.color = Colors.white, this.fg = AppColors.ink});
   final String label;
@@ -30,8 +30,12 @@ class PhotoTag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(4)),
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4.5),
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.12), blurRadius: 4, offset: const Offset(0, 1))],
+        ),
         child: Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: fg)),
       );
 }
@@ -47,34 +51,37 @@ void openPoi(BuildContext context, Poi poi, String heroTag) => context.push('/po
 Widget poiPhoto(Poi poi, {double radius = AppRadius.medium, double? aspectRatio, Widget? child}) =>
     Photo(poi.image, radius: radius, aspectRatio: aspectRatio, child: child);
 
-/// Thẻ cho Home (cuộn ngang): ảnh 4:3, chữ nằm DƯỚI ảnh.
+/// Thẻ gợi ý ở Home (theo mẫu thiết kế): ảnh PHỦ KÍN đầu thẻ (bo theo thẻ, không lọt trong khung), tên in đậm căn giữa bên dưới.
 class PoiTile extends StatelessWidget {
-  const PoiTile({super.key, required this.poi, this.width = 200, this.heroPrefix = 'home'});
+  const PoiTile({super.key, required this.poi, this.width = 112, this.heroPrefix = 'home'});
   final Poi poi;
   final double width;
   final String heroPrefix;
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
     final tag = '$heroPrefix-${poi.id}';
     return GestureDetector(
       onTap: () => openPoi(context, poi, tag),
       behavior: HitTestBehavior.opaque,
-      child: SizedBox(
+      child: Container(
         width: width,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Hero(
-            tag: tag,
-            child: poiPhoto(poi, aspectRatio: 4 / 3, child: poi.sponsored ? Positioned(top: 8, left: 8, child: PhotoTag(l10n.sponsored)) : null),
+        clipBehavior: Clip.antiAlias, // thẻ cắt ảnh theo góc bo của chính nó
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: [BoxShadow(color: AppColors.accent.withValues(alpha: 0.14), blurRadius: 10, offset: const Offset(0, 3))],
+        ),
+        child: Column(children: [
+          SizedBox(height: 92, width: double.infinity, child: Hero(tag: tag, child: poiPhoto(poi, radius: 0))),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: Center(
+                child: Text(poi.nameFor(context.lang), textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13, height: 1.2, color: AppColors.ink)),
+              ),
+            ),
           ),
-          const SizedBox(height: 10),
-          Text(poi.nameFor(context.lang), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5, height: 1.25)),
-          const SizedBox(height: 3),
-          Row(children: [
-            Expanded(child: Text(poi.area, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.muted, fontSize: 12.5))),
-            RatingText(poi.rating),
-          ]),
         ]),
       ),
     );
@@ -113,12 +120,17 @@ class PoiCard extends StatelessWidget {
               ),
               if (onSave != null)
                 Positioned(
-                  top: 2,
-                  right: 2,
-                  child: IconButton(
-                    tooltip: l10n.saved,
-                    onPressed: onSave,
-                    icon: Icon(saved ? Icons.favorite_rounded : Icons.favorite_border_rounded, size: 26, color: saved ? AppColors.danger : Colors.white, shadows: const [Shadow(color: Color(0x80000000), blurRadius: 6)]),
+                  top: 8,
+                  right: 8,
+                  child: Material(
+                    color: Colors.black.withValues(alpha: 0.28),
+                    shape: const CircleBorder(),
+                    child: IconButton(
+                      visualDensity: VisualDensity.compact,
+                      tooltip: l10n.saved,
+                      onPressed: onSave,
+                      icon: Icon(saved ? Icons.favorite_rounded : Icons.favorite_border_rounded, size: 22, color: saved ? AppColors.danger : Colors.white),
+                    ),
                   ),
                 ),
               Positioned(
@@ -152,10 +164,16 @@ class PoiCard extends StatelessWidget {
               child: onAdd == null
                   ? const SizedBox.shrink()
                   : OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(minimumSize: const Size(0, 38), padding: const EdgeInsets.symmetric(horizontal: 14), side: const BorderSide(color: AppColors.accent), foregroundColor: AppColors.accent),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 36),
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        side: const BorderSide(color: AppColors.accent, width: 1.2),
+                        foregroundColor: AppColors.accent,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.small + 2)),
+                      ),
                       onPressed: onAdd,
-                      icon: const Icon(Icons.add_rounded, size: 18),
-                      label: Text(l10n.addToTrip, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5)),
+                      icon: const Icon(Icons.add_rounded, size: 17),
+                      label: Text(l10n.addToTrip, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                     ),
             ),
           ),

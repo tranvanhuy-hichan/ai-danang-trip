@@ -17,7 +17,7 @@ class HeaderAction extends StatelessWidget {
           message: tooltip ?? '',
           child: Material(
             color: AppColors.surface,
-            shape: const CircleBorder(),
+            shape: CircleBorder(side: BorderSide(color: AppColors.line.withValues(alpha: 0.8), width: 0.8)),
             child: InkWell(
               customBorder: const CircleBorder(),
               onTap: onTap,
@@ -25,7 +25,7 @@ class HeaderAction extends StatelessWidget {
                 width: 42,
                 height: 42,
                 child: Stack(alignment: Alignment.center, children: [
-                  Icon(icon, size: 22, color: AppColors.ink),
+                  Icon(icon, size: 20, color: AppColors.ink),
                   if (badge) Positioned(right: 9, top: 9, child: Container(width: 9, height: 9, decoration: BoxDecoration(color: AppColors.danger, shape: BoxShape.circle, border: Border.all(color: AppColors.surface, width: 1.5)))),
                 ]),
               ),
@@ -35,8 +35,7 @@ class HeaderAction extends StatelessWidget {
       );
 }
 
-/// Tiêu đề trang thống nhất: tiêu đề lớn + dòng ngữ cảnh + các nút hành động tròn.
-/// Có vạch nhấn xanh ngắn phía trên tiêu đề để nhận diện thương hiệu.
+/// Tiêu đề trang thống nhất: tiêu đề lớn + dòng ngữ cảnh + các nút hành động tròn tinh gọn.
 class PageHeader extends StatelessWidget {
   const PageHeader({super.key, required this.title, this.subtitle, this.actions = const []});
   final String title;
@@ -49,12 +48,10 @@ class PageHeader extends StatelessWidget {
         child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Container(width: 28, height: 4, margin: const EdgeInsets.only(bottom: 10), decoration: BoxDecoration(color: AppColors.accent, borderRadius: BorderRadius.circular(2))),
-              // 24px và cho phép 2 dòng: tiêu đề dài (vd. "Chuyến đi của bạn") không bị cắt khi có nhiều nút hành động
-              Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontSize: 24, height: 1.15)),
+              Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontSize: 26, fontWeight: FontWeight.w700, letterSpacing: -0.4, height: 1.15)),
               if (subtitle != null) ...[
                 const SizedBox(height: 4),
-                Text(subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.muted, fontSize: 14)),
+                Text(subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.muted, fontSize: 13.5)),
               ],
             ]),
           ),

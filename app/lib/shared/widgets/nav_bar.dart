@@ -42,13 +42,6 @@ class AppNavBar extends StatelessWidget {
             child: InkWell(
               onTap: e.onTap,
               child: Stack(alignment: Alignment.topCenter, children: [
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  curve: Curves.easeOut,
-                  width: e.selected ? 26 : 0,
-                  height: 3,
-                  decoration: const BoxDecoration(color: AppColors.accent, borderRadius: BorderRadius.vertical(bottom: Radius.circular(3))),
-                ),
                 Padding(
                   padding: const EdgeInsets.only(top: 9),
                   child: Column(mainAxisAlignment: MainAxisAlignment.start, children: [
@@ -66,7 +59,11 @@ class AppNavBar extends StatelessWidget {
         );
 
     return Container(
-      decoration: BoxDecoration(color: Colors.white, boxShadow: [BoxShadow(color: AppColors.ink.withValues(alpha: 0.07), blurRadius: 18, offset: const Offset(0, -4))]),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+        boxShadow: [BoxShadow(color: AppColors.accent.withValues(alpha: 0.10), blurRadius: 18, offset: const Offset(0, -4))],
+      ),
       child: SafeArea(
         top: false,
         child: SizedBox(

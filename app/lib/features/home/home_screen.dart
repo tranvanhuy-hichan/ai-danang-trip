@@ -40,64 +40,113 @@ class HomeScreen extends ConsumerWidget {
     final continueTrip = trips.isEmpty ? null : trips.first;
     final dragon = poiById('dragon-bridge');
 
-    return Scaffold(
-      body: ListView(
-        padding: const EdgeInsets.only(bottom: 24),
-        children: [
-          // ---- Banner ảnh + ô tìm kiếm ---------------------------------------
-          Stack(clipBehavior: Clip.none, children: [
+    return Container(
+      // Nền xanh nhạt dần sang trắng như mẫu thiết kế
+      decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFDCEAFF), Color(0xFFF1F6FF), Colors.white], stops: [0, 0.35, 0.7])),
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          centerTitle: true,
+          leading: IconButton(tooltip: l10n.language, icon: const Icon(Icons.language_rounded, color: AppColors.muted, size: 22), onPressed: () => showLanguageSheet(context)),
+          title: Text(l10n.appName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18, color: AppColors.ink)),
+          actions: [
+            Stack(children: [
+              IconButton(icon: const Icon(Icons.notifications_rounded, color: AppColors.accent, size: 25), onPressed: () => context.push('/notifications')),
+              if (notifications > 0) Positioned(right: 9, top: 9, child: Container(width: 10, height: 10, decoration: BoxDecoration(color: AppColors.danger, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 1.5)))),
+            ]),
+            const SizedBox(width: 4),
+          ],
+        ),
+        body: ListView(
+          padding: const EdgeInsets.only(bottom: 24),
+          children: [
+            // ---- Banner tràn viền: lời chào, rồi ô tìm kiếm nằm trong ảnh (xếp theo luồng, không chồng nhau) ----
             SizedBox(
               height: 300,
               child: Stack(fit: StackFit.expand, children: [
                 const Photo('assets/images/hero.jpg', radius: 0, alignment: Alignment(-0.35, 0)),
-                const DecoratedBox(decoration: photoScrimTop),
-                const DecoratedBox(decoration: photoScrimBottom),
-                SafeArea(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 8, 8, 56),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Row(children: [
-                        Expanded(child: Text(l10n.appName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 17))),
-                        IconButton(tooltip: l10n.language, onPressed: () => showLanguageSheet(context), icon: const Icon(Icons.language_rounded, color: Colors.white)),
-                        Stack(children: [
-                          IconButton(onPressed: () => context.push('/notifications'), icon: const Icon(Icons.notifications_none_rounded, color: Colors.white)),
-                          if (notifications > 0) Positioned(right: 8, top: 8, child: Container(width: 10, height: 10, decoration: BoxDecoration(color: AppColors.danger, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 1.5)))),
-                        ]),
-                      ]),
-                      const Spacer(),
-                      Text(l10n.homeGreeting, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 28, height: 1.15)),
-                      const SizedBox(height: 4),
-                      Text(l10n.homeSubtitle, style: const TextStyle(color: Colors.white, fontSize: 15.5)),
-                    ]),
-                  ),
+                const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x000A2540), Color(0xD90A2540)], stops: [0.3, 1]))),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.end, children: [
+                    Text(l10n.homeGreeting, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 28, height: 1.1)),
+                    const SizedBox(height: 4),
+                    Text(l10n.homeSubtitle, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w500)),
+                    const SizedBox(height: 16),
+                    Material(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(30),
+                      elevation: 3,
+                      shadowColor: Colors.black38,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(30),
+                        onTap: () => context.push('/search'),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                          child: Row(children: [
+                            const Icon(Icons.search_rounded, color: AppColors.accent, size: 24),
+                            const SizedBox(width: 12),
+                            Expanded(child: Text(l10n.searchHint, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.muted, fontSize: 15))),
+                          ]),
+                        ),
+                      ),
+                    ),
+                  ]),
                 ),
               ]),
             ),
-            Positioned(
-              left: 20,
-              right: 20,
-              bottom: -26,
-              child: Material(
-                color: Colors.white,
-                elevation: 3,
-                shadowColor: Colors.black38,
-                borderRadius: BorderRadius.circular(AppRadius.medium),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(AppRadius.medium),
-                  onTap: () => context.push('/search'),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+            const SizedBox(height: 12),
+
+            // ---- Khối trắng "Lịch trình gợi ý cho bạn": ảnh phủ kín đầu thẻ, tên căn giữa ----
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(14, 12, 0, 12),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(24),
+                  boxShadow: [BoxShadow(color: AppColors.accent.withValues(alpha: 0.14), blurRadius: 20, offset: const Offset(0, 6))],
+                ),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
                     child: Row(children: [
-                      const Icon(Icons.search_rounded, color: AppColors.accent),
-                      const SizedBox(width: 12),
-                      Expanded(child: Text(l10n.searchHint, style: const TextStyle(color: AppColors.muted, fontSize: 15))),
+                      Expanded(child: Text(l10n.suggestedForYou, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800, color: AppColors.ink))),
+                      TextButton(
+                        onPressed: () => context.go('/explore'),
+                        style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [Text(l10n.seeMore, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)), const Icon(Icons.chevron_right_rounded, size: 18)]),
+                      ),
                     ]),
                   ),
-                ),
+                  const SizedBox(height: 6),
+                  SizedBox(
+                    height: 168,
+                    child: feed.when(
+                      data: (pois) => ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.only(right: 14, bottom: 6, top: 2),
+                        itemCount: pois.length,
+                        separatorBuilder: (_, _) => const SizedBox(width: 10),
+                        itemBuilder: (_, i) => Reveal(index: i, dy: 0, child: PoiTile(poi: pois[i])),
+                      ),
+                      loading: () => ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.only(right: 14, bottom: 6, top: 2),
+                        itemCount: 3,
+                        separatorBuilder: (_, _) => const SizedBox(width: 10),
+                        itemBuilder: (_, _) => const SizedBox(width: 112, child: Skeleton(height: double.infinity, radius: 16)),
+                      ),
+                      error: (_, _) => Center(child: Text(l10n.errorGeneric)),
+                    ),
+                  ),
+                ]),
               ),
             ),
-          ]),
-          const SizedBox(height: 46),
+            const SizedBox(height: 18),
 
           // ---- Danh mục -------------------------------------------------------
           Padding(
@@ -110,40 +159,54 @@ class HomeScreen extends ConsumerWidget {
                       ref.read(exploreFilterProvider.notifier).set(c.$5);
                       context.go('/explore');
                     },
-                    borderRadius: BorderRadius.circular(AppRadius.medium),
+                    borderRadius: BorderRadius.circular(16),
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      padding: const EdgeInsets.symmetric(vertical: 6),
                       child: Column(children: [
-                        Container(width: 52, height: 52, decoration: BoxDecoration(color: c.$4, borderRadius: BorderRadius.circular(AppRadius.medium)), child: Icon(c.$1, color: c.$3, size: 26)),
+                        Container(
+                          width: 50,
+                          height: 50,
+                          decoration: BoxDecoration(
+                            color: c.$4,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: c.$3.withValues(alpha: 0.15)),
+                          ),
+                          child: Icon(c.$1, color: c.$3, size: 24),
+                        ),
                         const SizedBox(height: 6),
-                        Text(c.$2, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                        Text(c.$2, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                       ]),
                     ),
                   ),
                 ),
             ]),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
 
           // ---- Hôm nay ở Đà Nẵng: thời tiết + sự kiện ----------------------------
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Reveal(
               child: Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(border: Border.all(color: AppColors.line), borderRadius: BorderRadius.circular(AppRadius.medium)),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  border: Border.all(color: AppColors.line),
+                  borderRadius: BorderRadius.circular(16),
+                ),
                 child: Row(children: [
-                  Icon(weatherIcon(weather), color: weatherColor(weather), size: 30),
+                  Icon(weatherIcon(weather), color: weatherColor(weather), size: 26),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('${context.t(const LText('Today in Da Nang', 'Hôm nay ở Đà Nẵng'))} · ${weather.tempC}°', style: const TextStyle(fontWeight: FontWeight.w700)),
-                      Text('${lang == 'vi' ? weather.summaryVi : weather.summary} · ${context.t(const LText('rain', 'mưa'))} ${weather.rainChance}%', style: const TextStyle(color: AppColors.muted, fontSize: 13)),
+                      Text('${context.t(const LText('Today in Da Nang', 'Hôm nay ở Đà Nẵng'))} · ${weather.tempC}°', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
+                      Text('${lang == 'vi' ? weather.summaryVi : weather.summary} · ${context.t(const LText('rain', 'mưa'))} ${weather.rainChance}%', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.muted, fontSize: 12)),
                     ]),
                   ),
                   TextButton(
                     onPressed: () => openPoi(context, dragon, 'home-event'),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.local_fire_department_rounded, size: 16, color: AppColors.sun), const SizedBox(width: 4), Text(context.t(const LText('Fire show', 'Phun lửa')))]),
+                    style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 10)),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.local_fire_department_rounded, size: 15, color: AppColors.sun), const SizedBox(width: 4), Text(context.t(const LText('Fire show', 'Phun lửa')), style: const TextStyle(fontSize: 12.5))]),
                   ),
                 ]),
               ),
@@ -152,87 +215,63 @@ class HomeScreen extends ConsumerWidget {
 
           // ---- Tiếp tục chuyến đi ----------------------------------------------------
           if (continueTrip != null) ...[
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Reveal(
                 index: 1,
                 child: InkWell(
-                  borderRadius: BorderRadius.circular(AppRadius.medium),
+                  borderRadius: BorderRadius.circular(16),
                   onTap: () => context.push('/trip/${continueTrip.id}'),
                   child: Container(
                     padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(color: AppColors.accentSoft, borderRadius: BorderRadius.circular(AppRadius.medium)),
+                    decoration: BoxDecoration(
+                      color: AppColors.accentSoft,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: AppColors.accent.withValues(alpha: 0.2)),
+                    ),
                     child: Row(children: [
-                      SizedBox(width: 56, height: 56, child: Photo(poiById(continueTrip.days.first.items.first.poiId).image)),
+                      SizedBox(width: 52, height: 52, child: Photo(poiById(continueTrip.days.first.items.first.poiId).image, radius: 12)),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(context.t(const LText('Continue planning', 'Tiếp tục lập kế hoạch')), style: const TextStyle(color: AppColors.accent, fontWeight: FontWeight.w700, fontSize: 12.5)),
-                          Text(continueTrip.title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-                          if (continueTrip.pendingProposals.isNotEmpty) Text('${continueTrip.pendingProposals.length} ${context.t(const LText('AI suggestion waiting', 'đề xuất của AI đang chờ'))}', style: const TextStyle(color: AppColors.danger, fontSize: 12.5, fontWeight: FontWeight.w600)),
+                          Text(context.t(const LText('Continue planning', 'Tiếp tục lập kế hoạch')), style: const TextStyle(color: AppColors.accent, fontWeight: FontWeight.w700, fontSize: 11.5)),
+                          Text(continueTrip.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                          if (continueTrip.pendingProposals.isNotEmpty) Text('${continueTrip.pendingProposals.length} ${context.t(const LText('AI suggestion waiting', 'đề xuất của AI đang chờ'))}', style: const TextStyle(color: AppColors.danger, fontSize: 12, fontWeight: FontWeight.w600)),
                         ]),
                       ),
-                      const Icon(Icons.arrow_forward_rounded, color: AppColors.accent),
+                      const Icon(Icons.arrow_forward_rounded, color: AppColors.accent, size: 18),
                     ]),
                   ),
                 ),
               ),
             ),
           ],
-          const SizedBox(height: 20),
-
-          // ---- Gợi ý cho bạn ----------------------------------------------------------
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 4, 12, 0),
-            child: Row(children: [
-              Expanded(child: Text(l10n.suggestedForYou, style: Theme.of(context).textTheme.titleLarge)),
-              TextButton(onPressed: () => context.go('/explore'), child: Text(l10n.seeMore)),
-            ]),
-          ),
-          const SizedBox(height: 10),
-          SizedBox(
-            height: 236,
-            child: feed.when(
-              data: (pois) => ListView.separated(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                itemCount: pois.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 14),
-                itemBuilder: (_, i) => Reveal(index: i, dy: 0, child: PoiTile(poi: pois[i])),
-              ),
-              loading: () => ListView.separated(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                itemCount: 3,
-                separatorBuilder: (_, _) => const SizedBox(width: 14),
-                itemBuilder: (_, _) => const SizedBox(width: 200, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [AspectRatio(aspectRatio: 4 / 3, child: Skeleton(height: double.infinity, radius: AppRadius.medium)), SizedBox(height: 10), Skeleton(width: 150, height: 16), SizedBox(height: 6), Skeleton(width: 100, height: 12)])),
-              ),
-              error: (_, _) => Center(child: Text(l10n.errorGeneric)),
-            ),
-          ),
-          const Padding(padding: EdgeInsets.symmetric(vertical: 20), child: Divider()),
+          const SizedBox(height: 14),
+          const Divider(),
 
           // ---- Tạo chuyến đi ---------------------------------------------------------
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(l10n.describeTrip, style: Theme.of(context).textTheme.titleLarge),
-              const SizedBox(height: 6),
-              Text(l10n.aiGeneratedNote, style: const TextStyle(color: AppColors.muted, height: 1.4)),
-              const SizedBox(height: 16),
+              Text(l10n.describeTrip, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 17)),
+              const SizedBox(height: 4),
+              Text(l10n.aiGeneratedNote, style: const TextStyle(color: AppColors.muted, fontSize: 13, height: 1.35)),
+              const SizedBox(height: 12),
               PrimaryButton(icon: Icons.add_location_alt_rounded, label: l10n.newTrip, onPressed: () => context.push('/trip/new')),
             ]),
           ),
-          const Padding(padding: EdgeInsets.only(top: 20), child: Divider()),
+          const SizedBox(height: 14),
+          const Divider(),
 
           // ---- Lối tắt ------------------------------------------------------------------
           _ListRow(icon: Icons.support_agent_outlined, title: l10n.localGuide, subtitle: l10n.askGuideHint, onTap: () => context.push('/chat')),
           _ListRow(icon: Icons.confirmation_number_outlined, title: context.t(const LText('Tickets & vouchers', 'Vé & voucher')), onTap: () => context.push('/wallet')),
           _ListRow(icon: Icons.favorite_border_rounded, title: context.t(const LText('Saved places', 'Địa điểm đã lưu')), onTap: () => context.push('/saved')),
-          const SizedBox(height: 16),
-          Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: Text(l10n.mockDataNote, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted, fontSize: 12))),
-        ],
+          const SizedBox(height: 14),
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Text(l10n.mockDataNote, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted, fontSize: 12))),
+          ],
+        ),
       ),
     );
   }

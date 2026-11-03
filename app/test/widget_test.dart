@@ -38,11 +38,8 @@ void main() {
     await tester.pumpAndSettle();
     await _tapGuest(tester, find.text('Try without account'));
 
-    await tester.scrollUntilVisible(find.text('New trip'), 200, scrollable: find.byType(Scrollable).first);
-    // đẩy thêm để nút không nằm sau thanh điều hướng nổi
-    await tester.drag(find.byType(Scrollable).first, const Offset(0, -250));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('New trip'));
+    // nút "+" nổi ở giữa thanh điều hướng mở wizard từ bất kỳ tab nào
+    await tester.tap(find.byIcon(Icons.add_rounded).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();

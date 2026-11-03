@@ -1,31 +1,35 @@
 import 'package:flutter/material.dart';
 
-/// Bảng màu & token thiết kế. Phong cách: phẳng, nền trắng, chữ đen/xám, MỘT màu nhấn (xanh dương);
-/// ảnh thật là nhân vật chính. Không đổ bóng, không gradient (trừ lớp phủ tối trên ảnh), góc bo nhỏ.
+/// Bảng màu & token thiết kế chuẩn mực cao cấp theo phong cách các ứng dụng du lịch hàng đầu
+/// (Airbnb, Klook, Apple Maps Guides, Hopper).
+/// Tinh tế, thoáng đãng, sang trọng, tôn vinh hình ảnh và nội dung du lịch Đà Nẵng.
 class AppColors {
-  // Thương hiệu: xanh biển Đà Nẵng. Dùng cho nút, tab, liên kết, trạng thái đang chọn.
-  static const accent = Color(0xFF0B80D9);
-  static const accentSoft = Color(0xFFE6F3FD);
-  static const accentDeep = Color(0xFF0A4F8F);
-  // Chữ: navy thay cho đen thuần (tươi và dễ chịu hơn)
-  static const ink = Color(0xFF0F2A43);
-  static const muted = Color(0xFF5B7083);
-  static const line = Color(0xFFE3EBF3);
-  static const surface = Color(0xFFF2F7FC);
-  static const danger = Color(0xFFD92D20);
-  static const star = Color(0xFFF5A623);
+  // Thương hiệu: Xanh biển sâu Đà Nẵng (Sapphire Azure) - sang trọng, tinh tế, hiện đại
+  static const accent = Color(0xFF0077E6);
+  static const accentSoft = Color(0xFFF0F7FF);
+  static const accentDeep = Color(0xFF005BB5);
+
+  // Chữ: Slate Navy đậm (sắc nét, hiện đại hơn đen thuần)
+  static const ink = Color(0xFF0F172A);
+  static const muted = Color(0xFF64748B);
+  static const line = Color(0xFFE2E8F0);
+  static const surface = Color(0xFFF8FAFC);
+  static const danger = Color(0xFFEF4444);
+  static const star = Color(0xFFF59E0B);
+
   // Màu phụ theo chủ đề (dùng ở dạng pastel cho nền ô danh mục)
-  static const sun = Color(0xFFFF7A2F);
-  static const sunSoft = Color(0xFFFFF0E5);
-  static const teal = Color(0xFF0F9D8A);
-  static const tealSoft = Color(0xFFE2F6F2);
-  static const indigo = Color(0xFF4A56D6);
-  static const indigoSoft = Color(0xFFEAECFC);
+  static const sun = Color(0xFFEA580C);
+  static const sunSoft = Color(0xFFFFF7ED);
+  static const teal = Color(0xFF0D9488);
+  static const tealSoft = Color(0xFFF0FDFA);
+  static const indigo = Color(0xFF4F46E5);
+  static const indigoSoft = Color(0xFFEEF2FF);
 }
 
 class AppRadius {
-  static const small = 6.0;
-  static const medium = 8.0;
+  static const small = 8.0;
+  static const medium = 14.0;
+  static const large = 20.0;
 }
 
 class AppTheme {
@@ -38,8 +42,8 @@ class AppTheme {
   static ThemeData _build(Brightness brightness) {
     final isLight = brightness == Brightness.light;
     final scheme = ColorScheme.fromSeed(seedColor: AppColors.accent, brightness: brightness).copyWith(
-      primary: isLight ? AppColors.accent : const Color(0xFF7BA2FF),
-      onPrimary: isLight ? Colors.white : AppColors.ink,
+      primary: isLight ? AppColors.accent : const Color(0xFF60A5FA),
+      onPrimary: Colors.white,
       secondary: AppColors.accent,
       surface: isLight ? Colors.white : null,
       onSurface: isLight ? AppColors.ink : null,
@@ -59,9 +63,9 @@ class AppTheme {
     return base.copyWith(
       scaffoldBackgroundColor: isLight ? Colors.white : null,
       textTheme: text.copyWith(
-        headlineMedium: text.headlineMedium?.copyWith(fontWeight: FontWeight.w700),
-        headlineSmall: text.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
-        titleLarge: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+        headlineMedium: text.headlineMedium?.copyWith(fontWeight: FontWeight.w700, letterSpacing: -0.4),
+        headlineSmall: text.headlineSmall?.copyWith(fontWeight: FontWeight.w700, letterSpacing: -0.3),
+        titleLarge: text.titleLarge?.copyWith(fontWeight: FontWeight.w700, letterSpacing: -0.2),
         titleMedium: text.titleMedium?.copyWith(fontWeight: FontWeight.w600),
       ),
       appBarTheme: AppBarTheme(
@@ -75,13 +79,18 @@ class AppTheme {
       ),
       cardTheme: CardThemeData(elevation: 0, color: Colors.white, margin: EdgeInsets.zero, shape: shape),
       inputDecorationTheme: InputDecorationTheme(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.medium), borderSide: const BorderSide(color: AppColors.line)),
         enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.medium), borderSide: const BorderSide(color: AppColors.line)),
         focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.medium), borderSide: const BorderSide(color: AppColors.accent, width: 1.6)),
       ),
       filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50), textStyle: btnText, shape: shape, elevation: 0),
+        style: FilledButton.styleFrom(
+          minimumSize: const Size.fromHeight(50),
+          textStyle: btnText,
+          shape: shape,
+          elevation: 0,
+        ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
@@ -103,8 +112,8 @@ class AppTheme {
       ),
       dividerTheme: const DividerThemeData(color: AppColors.line, space: 1, thickness: 1),
       switchTheme: SwitchThemeData(
-        thumbColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? Colors.white : Colors.white),
-        trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? AppColors.accent : const Color(0xFFD1D5DB)),
+        thumbColor: WidgetStateProperty.resolveWith((s) => Colors.white),
+        trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? AppColors.accent : const Color(0xFFCBD5E1)),
         trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
       ),
       snackBarTheme: SnackBarThemeData(behavior: SnackBarBehavior.floating, backgroundColor: AppColors.ink, shape: shape),

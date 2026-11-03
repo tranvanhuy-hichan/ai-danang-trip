@@ -22,13 +22,13 @@ class AppLocalizationsVi extends AppLocalizations {
   String get navExplore => 'Khám phá';
 
   @override
-  String get navTrip => 'Chuyến đi';
+  String get navTrip => 'Lịch trình';
 
   @override
   String get navChat => 'Trò chuyện';
 
   @override
-  String get navMe => 'Tôi';
+  String get navMe => 'Tài khoản';
 
   @override
   String get logIn => 'Đăng nhập';
@@ -179,7 +179,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get noTrips => 'Chưa có chuyến đi';
 
   @override
-  String get suggestedForYou => 'Gợi ý cho bạn';
+  String get suggestedForYou => 'Lịch trình gợi ý cho bạn';
 
   @override
   String get askGuideHint => 'Hỏi hướng dẫn viên địa phương…';

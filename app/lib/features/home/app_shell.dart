@@ -9,7 +9,7 @@ import '../../shared/widgets/nav_bar.dart';
 /// Khoảng đệm cuối danh sách cuộn.
 const navClearance = 24.0;
 
-/// Khung tab du khách: Home · Explore · [nút giữa: Chuyến đi mới] · Trip · Me. Chat mở từ Home.
+/// Khung tab du khách: Trang chủ · Khám phá · [nút giữa: Chuyến đi mới] · Lịch trình · Tài khoản. Chat mở từ Home.
 class AppShell extends ConsumerWidget {
   const AppShell({super.key, required this.shell});
   final StatefulNavigationShell shell;
@@ -36,6 +36,7 @@ class AppShell extends ConsumerWidget {
           entry(2, Icons.luggage_outlined, Icons.luggage_rounded, l10n.navTrip, badge: pending), // chấm đỏ khi AI có đề xuất mới
           entry(3, Icons.person_outline_rounded, Icons.person_rounded, l10n.navMe),
         ],
+        // Nút nổi ở giữa: tạo chuyến đi mới từ bất kỳ tab nào
         center: NavCenterAction(icon: Icons.add_rounded, label: l10n.newTrip, onTap: () => context.push('/trip/new')),
       ),
     );
