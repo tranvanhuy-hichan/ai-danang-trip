@@ -34,7 +34,7 @@ Page<void> _page(GoRouterState state, Widget child) => CustomTransitionPage<void
       key: state.pageKey,
       child: HeroMode(enabled: !kIsWeb, child: RepaintBoundary(child: child)),
       transitionDuration: const Duration(milliseconds: kIsWeb ? 140 : 240),
-      reverseTransitionDuration: const Duration(milliseconds: kIsWeb ? 120 : 200),
+      reverseTransitionDuration: kIsWeb ? Duration.zero : const Duration(milliseconds: 200), // web: trình duyệt đã tự quay lại, không phát lại hiệu ứng
       transitionsBuilder: (context, animation, _, child) {
         if (MediaQuery.disableAnimationsOf(context)) return child;
         return FadeTransition(
