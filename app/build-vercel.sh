@@ -13,6 +13,7 @@ else
     "--dart-define=GOOGLE_IOS_CLIENT_ID=${GOOGLE_IOS_CLIENT_ID:-}"
     "--dart-define=AUTO_GUEST=${AUTO_GUEST:-false}"
     "--dart-define=DEMO_CHAT=${DEMO_CHAT:-false}"
+    "--dart-define=CLOUDINARY_CLOUD_NAME=${CLOUDINARY_CLOUD_NAME:-r5egtdiu}"
     "--dart-define=SEED_DEMO_TRIP=${SEED_DEMO_TRIP:-false}"
   )
 fi

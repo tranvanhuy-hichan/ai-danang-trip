@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoPage;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -30,19 +31,21 @@ import '../auth/auth_controller.dart';
 
 const _touristTabs = {'/home', '/explore', '/trips', '/me'};
 
-Page<void> _page(GoRouterState state, Widget child) => CustomTransitionPage<void>(
-      key: state.pageKey,
-      child: HeroMode(enabled: !kIsWeb, child: RepaintBoundary(child: child)),
-      transitionDuration: const Duration(milliseconds: kIsWeb ? 140 : 240),
-      reverseTransitionDuration: kIsWeb ? Duration.zero : const Duration(milliseconds: 200), // web: trình duyệt đã tự quay lại, không phát lại hiệu ứng
-      transitionsBuilder: (context, animation, _, child) {
-        if (MediaQuery.disableAnimationsOf(context)) return child;
-        return FadeTransition(
-          opacity: animation.drive(CurveTween(curve: Curves.easeOut)),
-          child: child,
-        );
-      },
-    );
+/// Native: CupertinoPage (trượt theo ngón tay, vuốt cạnh trái để quay lại, không phát lại hiệu ứng sau cử chỉ).
+/// Web: fade nhanh, không có hiệu ứng lùi vì trình duyệt tự quay lại.
+Page<void> _page(GoRouterState state, Widget child) {
+  if (!kIsWeb) return CupertinoPage<void>(key: state.pageKey, child: child);
+  return CustomTransitionPage<void>(
+    key: state.pageKey,
+    child: RepaintBoundary(child: HeroMode(enabled: false, child: child)),
+    transitionDuration: const Duration(milliseconds: 140),
+    reverseTransitionDuration: Duration.zero,
+    transitionsBuilder: (context, animation, _, child) {
+      if (MediaQuery.disableAnimationsOf(context)) return child;
+      return FadeTransition(opacity: animation.drive(CurveTween(curve: Curves.easeOut)), child: child);
+    },
+  );
+}
 
 final routerProvider = Provider<GoRouter>((ref) {
   final auth = ValueNotifier<AuthState>(ref.read(authProvider));
