@@ -1,123 +1,160 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 
-import '../shared/lang.dart';
-import '../shared/models/poi.dart';
-import 'pois.dart';
+import '../core/api/api_client.dart';
+import '../core/auth/auth_controller.dart';
 
 enum PlaceStatus { draft, pending, approved, rejected }
 
-/// Địa điểm do đối tác đăng ký (F09). Luồng: gửi duyệt → admin duyệt → hiển thị cho du khách.
+PlaceStatus _status(String? s) => switch (s) {
+      'approved' => PlaceStatus.approved,
+      'rejected' || 'suspended' => PlaceStatus.rejected,
+      'draft' => PlaceStatus.draft,
+      _ => PlaceStatus.pending, // pending_review
+    };
+
+/// Địa điểm do đối tác (merchant) hoặc quản trị (admin) quản lý. Luồng: gửi duyệt → admin duyệt → hiển thị cho du khách.
 class MerchantPlace {
   const MerchantPlace({
-    required this.id,
+    this.id,
+    this.slug,
     required this.name,
     required this.type,
     required this.address,
     required this.description,
-    required this.photo,
+    this.photos = const [],
     this.open = '08:00',
     this.close = '22:00',
     this.priceLevel = 2,
     this.amenities = const {},
     this.status = PlaceStatus.pending,
+    this.rejectReason,
     this.views = 0,
     this.saves = 0,
     this.adds = 0,
   });
 
-  final String id;
+  final String? id; // null khi chưa lưu
+  final String? slug;
   final String name;
   final String type; // restaurant | cafe | attraction | craft_village
   final String address;
   final String description;
-  final String photo; // asset
+  final List<String> photos; // URL Cloudinary; ảnh đầu là ảnh bìa
   final String open;
   final String close;
   final int priceLevel;
   final Set<String> amenities;
   final PlaceStatus status;
+  final String? rejectReason;
   final int views;
   final int saves;
   final int adds;
 
-  MerchantPlace withStatus(PlaceStatus s) => MerchantPlace(
-        id: id, name: name, type: type, address: address, description: description, photo: photo, open: open, close: close,
-        priceLevel: priceLevel, amenities: amenities, status: s, views: views, saves: saves, adds: adds,
+  String? get photo => photos.firstOrNull;
+
+  factory MerchantPlace.fromJson(Map<String, dynamic> j) => MerchantPlace(
+        id: j['id'] as String,
+        slug: j['slug'] as String,
+        name: j['name'] as String? ?? '',
+        type: j['type'] as String,
+        address: j['address'] as String? ?? '',
+        description: j['description'] as String? ?? '',
+        photos: (j['photos'] as List? ?? const []).cast<String>(),
+        open: j['open'] as String? ?? '08:00',
+        close: j['close'] as String? ?? '22:00',
+        priceLevel: j['price_level'] as int? ?? 2,
+        amenities: Set<String>.from(j['amenities'] as List? ?? const []),
+        status: _status(j['status'] as String?),
+        rejectReason: j['reject_reason'] as String?,
       );
 
-  /// Cách địa điểm hiển thị cho du khách khi đã được duyệt.
-  Poi toPoi() {
-    final h = id.hashCode.abs();
-    return Poi(
-      id: 'm-$id',
-      name: name,
-      nameVi: name,
-      type: type,
-      area: address,
-      blurb: LText(description),
-      lat: 16.0544 + ((h % 200) - 100) / 4000,
-      lng: 108.2200 + (((h ~/ 200) % 200) - 100) / 4000,
-      rating: 0,
-      priceLevel: priceLevel,
-      verified: true,
-      isOutdoor: false,
-      durationMin: 60,
-      hours: '$open–$close',
-      tags: switch (type) {
-        'restaurant' => {'food'},
-        'cafe' => {'food', 'relax'},
-        'craft_village' => {'culture', 'shopping'},
-        _ => {'culture'},
-      },
-      familyScore: amenities.contains('kid_chair') ? 85 : 60,
-      accessScore: amenities.contains('wheelchair') || amenities.contains('stroller_ok') ? 80 : 55,
-      amenities: amenities.toList(),
-      costPerPerson: (priceLevel * 40000, priceLevel * 120000),
-      photo: photo,
-    );
+  Map<String, dynamic> toJson() => {
+        'name': name,
+        'type': type,
+        'address': address,
+        'description': description,
+        'price_level': priceLevel,
+        'open': open,
+        'close': close,
+        'amenities': amenities.toList(),
+        'photos': photos,
+      };
+}
+
+class PlacesApi {
+  PlacesApi(this._dio);
+  final Dio _dio;
+
+  Future<List<MerchantPlace>> mine() async {
+    final r = await _dio.get<List<dynamic>>('/places/mine');
+    return r.data!.map((e) => MerchantPlace.fromJson(Map<String, dynamic>.from(e as Map))).toList();
+  }
+
+  Future<MerchantPlace> save(MerchantPlace p) async {
+    final r = p.id == null
+        ? await _dio.post<Map<String, dynamic>>('/places', data: p.toJson())
+        : await _dio.put<Map<String, dynamic>>('/places/${p.id}', data: p.toJson());
+    return MerchantPlace.fromJson(r.data!);
+  }
+
+  Future<void> delete(String id) => _dio.delete<void>('/places/$id');
+
+  Future<MerchantPlace> review(String id, {required bool approve, String? reason}) async {
+    final r = await _dio.post<Map<String, dynamic>>('/places/$id/review', data: {'approve': approve, 'reason': reason});
+    return MerchantPlace.fromJson(r.data!);
+  }
+
+  /// Xin chữ ký từ backend rồi tải ảnh thẳng lên Cloudinary (secret không nằm trong app). Trả về URL ảnh.
+  Future<String> uploadPhoto(XFile file) async {
+    final sig = (await _dio.post<Map<String, dynamic>>('/uploads/sign')).data!;
+    final form = FormData.fromMap({
+      'file': MultipartFile.fromBytes(await file.readAsBytes(), filename: file.name),
+      'api_key': sig['api_key'],
+      'timestamp': sig['timestamp'],
+      'folder': sig['folder'],
+      'signature': sig['signature'],
+    });
+    final r = await Dio().post<Map<String, dynamic>>('https://api.cloudinary.com/v1_1/${sig['cloud_name']}/image/upload', data: form);
+    return r.data!['secure_url'] as String;
   }
 }
+
+final placesApiProvider = Provider((ref) => PlacesApi(ref.watch(dioProvider)));
 
 class MerchantPlacesController extends Notifier<List<MerchantPlace>> {
   @override
   List<MerchantPlace> build() {
-    final seed = [
-      const MerchantPlace(
-        id: 's1', name: 'Hải Sản Bé Mặn', type: 'restaurant', address: 'Mỹ Khê', priceLevel: 3, photo: 'assets/images/mi-quang.jpg',
-        description: 'Fresh seafood by My Khe beach. Kid chairs and air-conditioning.', amenities: {'kid_chair', 'aircon', 'parking'},
-        status: PlaceStatus.approved, views: 1240, saves: 186, adds: 74,
-      ),
-      const MerchantPlace(
-        id: 's2', name: 'Cà phê Cộng – Bạch Đằng', type: 'cafe', address: 'Hải Châu', priceLevel: 1, photo: 'assets/images/han-market.jpg',
-        description: 'Retro-style cafe by the Han River, known for coconut coffee.', amenities: {'aircon', 'wifi'}, status: PlaceStatus.pending,
-      ),
-    ];
-    for (final p in seed.where((p) => p.status == PlaceStatus.approved)) {
-      registerExtraPoi(p.toPoi());
+    // Đăng nhập / đổi tài khoản -> tải lại danh sách của chính tài khoản đó.
+    final partner = ref.watch(authProvider.select((a) => a.isMerchant));
+    if (partner) Future.microtask(refresh);
+    return const [];
+  }
+
+  Future<void> refresh() async {
+    try {
+      final rows = await ref.read(placesApiProvider).mine();
+      if (ref.mounted) state = rows;
+    } catch (_) {
+      // Giữ danh sách hiện có; người dùng kéo tải lại sau.
     }
-    return seed;
   }
 
-  void submit(MerchantPlace p) => state = [p, ...state];
-
-  /// Mô phỏng quyết định của Admin (thật: Admin Portal `/admin/pois/{id}:approve`).
-  void approve(String id) {
-    state = [
-      for (final p in state)
-        if (p.id == id)
-          () {
-            final approved = p.withStatus(PlaceStatus.approved);
-            registerExtraPoi(approved.toPoi());
-            return approved;
-          }()
-        else
-          p,
-    ];
+  Future<void> save(MerchantPlace p) async {
+    final saved = await ref.read(placesApiProvider).save(p);
+    state = [saved, ...state.where((x) => x.id != saved.id)];
   }
 
-  void remove(String id) {
-    unregisterExtraPoi('m-$id');
+  Future<void> remove(String id) async {
+    await ref.read(placesApiProvider).delete(id);
     state = state.where((p) => p.id != id).toList();
+  }
+
+  /// Admin duyệt / từ chối.
+  Future<void> review(String id, {required bool approve, String? reason}) async {
+    final updated = await ref.read(placesApiProvider).review(id, approve: approve, reason: reason);
+    state = [for (final p in state) p.id == id ? updated : p];
   }
 }
 

@@ -127,6 +127,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                   return Center(child: Padding(padding: const EdgeInsets.all(32), child: Text(context.t(const LText('No places match these filters.', 'Không có địa điểm nào khớp bộ lọc.')), style: const TextStyle(color: AppColors.muted, fontSize: 16))));
                 }
                 return ListView.separated(
+                  // ignore: deprecated_member_use
                   cacheExtent: 1200, // dựng/giải mã ảnh trước khi cuộn tới
                   padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
                   itemCount: pois.length,

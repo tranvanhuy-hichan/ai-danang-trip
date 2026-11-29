@@ -18,7 +18,8 @@ Account = Annotated[User, Depends(current_user)]
 CATALOG = """
 SELECT p.*, en.description AS description_en, en.story AS story_en,
        COALESCE(hours.schedule, '[]'::jsonb) AS schedule,
-       COALESCE(prices.items, '[]'::jsonb) AS prices
+       COALESCE(prices.items, '[]'::jsonb) AS prices,
+       COALESCE(media.urls, '[]'::jsonb) AS photos
 FROM agent.pois p
 LEFT JOIN poi_translations en ON en.poi_id=p.id AND en.lang='en'
 LEFT JOIN LATERAL (
@@ -31,6 +32,10 @@ LEFT JOIN LATERAL (
         'name',name) ORDER BY amount) AS items
   FROM poi_prices WHERE poi_id=p.id
 ) prices ON true
+LEFT JOIN LATERAL (
+  SELECT jsonb_agg(storage_key ORDER BY sort, created_at) AS urls
+  FROM poi_media WHERE poi_id=p.id AND kind='image' AND status='approved'
+) media ON true
 """
 SEARCH = """
 unaccent(lower(concat_ws(' ', p.name, p.name_en, p.area_code, p.type, array_to_string(p.tags, ' '))))

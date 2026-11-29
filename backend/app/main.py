@@ -6,6 +6,7 @@ from app.core.errors import install_error_handlers
 from app.modules.auth.router import router as auth_router
 from app.modules.chat.router import router as chat_router
 from app.modules.catalog.router import router as catalog_router
+from app.modules.places.router import router as places_router
 from app.modules.trips.router import router as trips_router
 from app.modules.users.router import router as users_router
 
@@ -34,6 +35,7 @@ def create_app() -> FastAPI:
     app.include_router(chat_router, prefix="/api/v1")
     app.include_router(catalog_router, prefix="/api/v1")
     app.include_router(trips_router, prefix="/api/v1")
+    app.include_router(places_router, prefix="/api/v1")
     return app
 
 

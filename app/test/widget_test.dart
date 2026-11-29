@@ -51,6 +51,7 @@ void main() {
 
     expect(find.text('Day 1'), findsOneWidget);
     expect(find.text('Day 3'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5)); // để các timer của hiệu ứng chuyển trang kết thúc
   });
 
   for (final code in ['de', 'ru', 'th', 'ja']) {

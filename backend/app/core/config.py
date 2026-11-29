@@ -24,6 +24,11 @@ class Settings(BaseSettings):
     # Đăng nhập Google: danh sách Client ID hợp lệ (Web + Android + iOS), phân tách bằng dấu phẩy.
     google_client_ids: str = ""
 
+    # Cloudinary: chỉ dùng phía server để ký upload ảnh (app tải thẳng lên Cloudinary, không giữ secret).
+    cloudinary_cloud_name: str = ""
+    cloudinary_api_key: str = ""
+    cloudinary_api_secret: SecretStr = SecretStr("")
+
     # CORS: mặc định cho phép localhost mọi cổng (dev). Prod: đặt CORS_ORIGINS="https://app.example.com"
     cors_origins: str = ""
 

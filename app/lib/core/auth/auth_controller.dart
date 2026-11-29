@@ -20,7 +20,9 @@ class AuthState {
   bool get isGuest => status == AuthStatus.guest;
   String? get email => user?.email;
   String? get displayName => user?.displayName;
-  bool get isMerchant => user?.role == 'merchant';
+  bool get isAdmin => user?.role == 'admin';
+  /// Dùng cổng đối tác (/m/*): merchant quản lý địa điểm của mình, admin quản lý và duyệt tất cả.
+  bool get isMerchant => user?.role == 'merchant' || isAdmin;
 }
 
 class AuthController extends Notifier<AuthState> {

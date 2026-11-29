@@ -3,10 +3,17 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 
 /// Cloud name Cloudinary (công khai, không phải secret). Ảnh nằm trong thư mục `aitrip/`. Đặt rỗng để chỉ dùng assets.
-const cloudinaryCloud = String.fromEnvironment('CLOUDINARY_CLOUD_NAME', defaultValue: 'r5egtdiu');
+const cloudinaryCloudName = String.fromEnvironment('CLOUDINARY_CLOUD_NAME', defaultValue: 'r5egtdiu');
+
+/// Test tắt cờ này để không gọi mạng thật.
+bool cloudinaryEnabled = true;
+String get cloudinaryCloud => cloudinaryEnabled ? cloudinaryCloudName : '';
 
 /// `assets/images/ba-na.jpg` -> URL Cloudinary đã co kích thước; null nếu không phải ảnh của app.
 String? cloudinaryUrl(String asset, int width) {
+  if (cloudinaryCloud.isNotEmpty && asset.startsWith('http') && asset.contains('/image/upload/')) {
+    return asset.replaceFirst('/image/upload/', '/image/upload/f_auto,q_auto,w_$width/'); // ảnh do đối tác tải lên
+  }
   if (cloudinaryCloud.isEmpty || !asset.startsWith('assets/images/') || !asset.endsWith('.jpg')) return null;
   final name = asset.substring('assets/images/'.length, asset.length - 4);
   return 'https://res.cloudinary.com/$cloudinaryCloud/image/upload/f_auto,q_auto,w_$width/aitrip/$name';
@@ -45,6 +52,7 @@ extension on Photo {
   Widget _image(String asset, int cacheWidth) {
     Widget local() => Image.asset(asset, cacheWidth: cacheWidth, fit: BoxFit.cover, alignment: alignment, errorBuilder: (_, _, _) => const ColoredBox(color: AppColors.surface));
     final url = cloudinaryUrl(asset, cacheWidth);
+    if (asset.startsWith('http') && url == null && cloudinaryCloud.isNotEmpty) return Image.network(asset, fit: BoxFit.cover, alignment: alignment, errorBuilder: (_, _, _) => const ColoredBox(color: AppColors.surface));
     if (url == null) return local();
     return Image.network(url, fit: BoxFit.cover, alignment: alignment, gaplessPlayback: true, errorBuilder: (_, _, _) => local());
   }

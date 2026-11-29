@@ -1,3 +1,4 @@
+import 'package:danangtrip_app/data/merchant_store.dart';
 import 'package:danangtrip_app/core/auth/auth_api.dart';
 import 'package:danangtrip_app/core/auth/token_store.dart';
 import 'package:danangtrip_app/core/l10n/locale_controller.dart';
@@ -6,6 +7,8 @@ import 'package:danangtrip_app/data/repositories.dart';
 import 'package:danangtrip_app/features/chat/chat_screen.dart';
 import 'package:danangtrip_app/main.dart';
 import 'package:danangtrip_app/shared/models/itinerary.dart';
+import 'package:danangtrip_app/shared/widgets/photo.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -76,7 +79,8 @@ class ThrowingTokenStore implements TokenStore {
   Future<void> saveRefreshToken(String t) async => throw StateError('storage unavailable');
 }
 
-Future<Widget> pumpApp({String? locale, FakeAuthApi? api, TokenStore? store, List<Itinerary> trips = const []}) async {
+Future<Widget> pumpApp({String? locale, FakeAuthApi? api, TokenStore? store, List<Itinerary> trips = const [], PlacesApi? places}) async {
+  cloudinaryEnabled = false;
   SharedPreferences.setMockInitialValues({'locale': ?locale});
   final prefs = await SharedPreferences.getInstance();
   return ProviderScope(
@@ -86,6 +90,7 @@ Future<Widget> pumpApp({String? locale, FakeAuthApi? api, TokenStore? store, Lis
       liveCatalogProvider.overrideWithValue(false),
       authApiProvider.overrideWithValue(api ?? FakeAuthApi()),
       tokenStoreProvider.overrideWithValue(store ?? MemoryTokenStore()),
+      if (places != null) placesApiProvider.overrideWithValue(places),
       if (trips.isNotEmpty) tripsProvider.overrideWith(() => SeededTrips(trips)),
     ],
     child: const DanangTripApp(),
@@ -100,4 +105,24 @@ class SeededTrips extends TripsController {
 
   @override
   List<Itinerary> build() => seed;
+}
+
+
+/// API địa điểm trong bộ nhớ: kiểm thử thêm/sửa/xoá/duyệt mà không cần máy chủ.
+class FakePlacesApi extends PlacesApi {
+  FakePlacesApi(this.rows) : super(Dio());
+  List<MerchantPlace> rows;
+
+  @override
+  Future<List<MerchantPlace>> mine() async => List.of(rows);
+
+  @override
+  Future<MerchantPlace> save(MerchantPlace p) async {
+    final saved = MerchantPlace(id: p.id ?? 'new-${rows.length}', slug: 'slug', name: p.name, type: p.type, address: p.address, description: p.description, photos: p.photos, open: p.open, close: p.close, priceLevel: p.priceLevel, amenities: p.amenities);
+    rows = [saved, ...rows.where((x) => x.id != saved.id)];
+    return saved;
+  }
+
+  @override
+  Future<void> delete(String id) async => rows = rows.where((p) => p.id != id).toList();
 }

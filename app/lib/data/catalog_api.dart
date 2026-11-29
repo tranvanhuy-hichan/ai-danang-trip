@@ -100,6 +100,7 @@ class CatalogApi {
               slots: demo!.ticket!.slots, capacity: demo.ticket!.capacity)
           : null,
       voucher: demo?.voucher,
+      photo: (row['photos'] as List?)?.cast<String>().firstOrNull,
     );
     registerCatalogPoi(poi);
     return poi;

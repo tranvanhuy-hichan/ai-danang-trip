@@ -27,6 +27,7 @@ import '../../features/trip/trip_map_screen.dart';
 import '../../features/trip/trip_wizard_screen.dart';
 import '../../features/trip/trips_screen.dart';
 import '../../features/wallet/wallet_screen.dart';
+import '../../data/merchant_store.dart';
 import '../auth/auth_controller.dart';
 
 const _touristTabs = {'/home', '/explore', '/trips', '/me'};
@@ -90,6 +91,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/trip/:id/map', pageBuilder: (_, s) => _page(s, TripMapScreen(tripId: s.pathParameters['id']!, initialDay: int.tryParse(s.uri.queryParameters['day'] ?? '') ?? 0))),
       GoRoute(path: '/trip/:id/budget', pageBuilder: (_, s) => _page(s, BudgetScreen(tripId: s.pathParameters['id']!))),
       GoRoute(path: '/m/places/new', pageBuilder: (_, s) => _page(s, const PlaceFormScreen())),
+      GoRoute(path: '/m/places/edit', pageBuilder: (_, s) => _page(s, PlaceFormScreen(existing: s.extra as MerchantPlace?))),
 
       // Tab du khách
       StatefulShellRoute.indexedStack(

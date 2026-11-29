@@ -1,8 +1,8 @@
 // Kiểm thử các luồng demo chính từ giao diện: thích ứng thời tiết, sửa lịch, đặt vé, ngân sách, đối tác, chat, tìm kiếm.
+import 'package:danangtrip_app/data/merchant_store.dart';
 import 'package:danangtrip_app/data/trip_engine.dart';
 import 'package:danangtrip_app/shared/models/trip_request.dart';
 import 'package:danangtrip_app/shared/widgets/app_button.dart';
-import 'package:danangtrip_app/shared/widgets/photo.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -229,10 +229,13 @@ void main() {
     expect(find.textContaining('1 children'), findsOneWidget);
   });
 
-  testWidgets('đối tác: gửi địa điểm -> chờ duyệt -> admin duyệt (giả lập) -> hiện cho du khách', (tester) async {
+  testWidgets('đối tác: xem địa điểm, trạng thái duyệt, sửa và xoá', (tester) async {
     setPhone(tester, height: 2400);
-    final api = FakeAuthApi();
-    await tester.pumpWidget(await pumpApp(locale: 'en', api: api));
+    final places = FakePlacesApi(const [
+      MerchantPlace(id: 'a', slug: 'a', name: 'Hải Sản Bé Mặn', type: 'restaurant', address: 'Mỹ Khê', description: 'x', status: PlaceStatus.approved),
+      MerchantPlace(id: 'b', slug: 'b', name: 'Cà phê Cộng', type: 'cafe', address: 'Hải Châu', description: 'y', status: PlaceStatus.pending),
+    ]);
+    await tester.pumpWidget(await pumpApp(locale: 'en', api: FakeAuthApi(), places: places));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Sign up'));
     await tester.pumpAndSettle();
@@ -245,29 +248,19 @@ void main() {
     await tester.tap(find.byType(PrimaryButton));
     await tester.pumpAndSettle();
     expect(find.text('Overview'), findsOneWidget);
-    expect(find.textContaining('Trusted Local badge active'), findsOneWidget); // có sẵn 1 địa điểm đã duyệt
-
     await tester.tap(find.text('My places'));
     await tester.pumpAndSettle();
-    expect(find.text('In review'), findsOneWidget); // Cà phê Cộng đang chờ duyệt
-    await tester.tap(find.text('Add a place'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.widgetWithText(TextField, 'Place name'), 'Bánh Mì Bà Lan');
-    await tester.enterText(find.widgetWithText(TextField, 'Address / area'), 'Hải Châu');
-    // chưa chọn ảnh -> nút bị khoá
-    expect(tester.widget<PrimaryButton>(find.byType(PrimaryButton)).onPressed, isNull);
-    await tester.tap(find.byType(Photo).first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byType(PrimaryButton));
-    await tester.pumpAndSettle();
-    expect(find.text('Submitted for review'), findsOneWidget);
-    expect(find.text('Bánh Mì Bà Lan'), findsOneWidget);
-    expect(find.text('In review'), findsWidgets);
+    expect(find.text('Live'), findsOneWidget);
+    expect(find.text('In review'), findsOneWidget);
+    expect(find.text('Approve'), findsNothing); // chỉ admin mới duyệt
+    expect(find.text('Edit'), findsNWidgets(2));
 
-    // admin duyệt (giả lập) -> chuyển sang "Live"
-    final before = find.text('Live').evaluate().length;
-    await tester.tap(find.text('Demo: simulate admin approval').first);
+    // xoá địa điểm đang chờ duyệt
+    await tester.tap(find.text('Delete').last);
     await tester.pumpAndSettle();
-    expect(find.text('Live').evaluate().length, before + 1);
+    await tester.tap(find.text('Delete').last); // nút xác nhận trong hộp thoại
+    await tester.pumpAndSettle();
+    expect(find.text('Cà phê Cộng'), findsNothing);
+    expect(find.text('Hải Sản Bé Mặn'), findsOneWidget);
   });
 }

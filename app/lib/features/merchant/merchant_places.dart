@@ -21,19 +21,60 @@ import '../../shared/widgets/reveal.dart';
       PlaceStatus.draft => (AppColors.muted, AppColors.surface, const LText('Draft', 'Bản nháp')),
     };
 
-/// Danh sách địa điểm của đối tác (F09/F10).
+Future<void> _run(BuildContext context, Future<void> Function() action, LText done) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final lang = context.lang;
+  try {
+    await action();
+    messenger.showSnackBar(SnackBar(content: Text(done.of(lang))));
+  } catch (_) {
+    messenger.showSnackBar(SnackBar(content: Text(const LText('Something went wrong. Try again.', 'Có lỗi xảy ra. Hãy thử lại.').of(lang))));
+  }
+}
+
+Future<bool> _confirmDelete(BuildContext context, String name) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(c.t(const LText('Delete this place?', 'Xoá địa điểm này?'))),
+        content: Text(name),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(c.t(const LText('Cancel', 'Huỷ')))),
+          TextButton(onPressed: () => Navigator.pop(c, true), style: TextButton.styleFrom(foregroundColor: AppColors.danger), child: Text(c.t(const LText('Delete', 'Xoá')))),
+        ],
+      ),
+    ) ??
+    false;
+
+Future<String?> _askReason(BuildContext context) {
+  final controller = TextEditingController();
+  return showDialog<String>(
+    context: context,
+    builder: (c) => AlertDialog(
+      title: Text(c.t(const LText('Reason for rejecting', 'Lý do từ chối'))),
+      content: TextField(controller: controller, autofocus: true, maxLines: 3),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(c), child: Text(c.t(const LText('Cancel', 'Huỷ')))),
+        TextButton(onPressed: () => Navigator.pop(c, controller.text.trim().isEmpty ? null : controller.text.trim()), child: Text(c.t(const LText('Reject', 'Từ chối')))),
+      ],
+    ),
+  );
+}
+
+/// Danh sách địa điểm của đối tác (F09/F10). Admin thấy tất cả và duyệt/từ chối.
 class MerchantPlacesScreen extends ConsumerWidget {
   const MerchantPlacesScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final places = ref.watch(merchantPlacesProvider);
+    final isAdmin = ref.watch(authProvider).isAdmin;
     return Scaffold(
       body: SafeArea(
         bottom: false,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           PageHeader(
-            title: context.t(const LText('My places', 'Địa điểm của tôi')),
+            title: context.t(isAdmin ? const LText('All places', 'Tất cả địa điểm') : const LText('My places', 'Địa điểm của tôi')),
             subtitle: '${places.length} ${context.t(const LText('places', 'địa điểm'))} · ${places.where((p) => p.status == PlaceStatus.approved).length} ${context.t(const LText('live', 'đang hiển thị'))}',
           ),
           Expanded(
@@ -60,26 +101,55 @@ class MerchantPlacesScreen extends ConsumerWidget {
                               _Metric(Icons.favorite_border_rounded, '${p.saves}'),
                               _Metric(Icons.luggage_outlined, '${p.adds}'),
                               const Spacer(),
-                              Flexible(child: TextButton(onPressed: () => context.push('/poi/m-${p.id}', extra: 'm-${p.id}'), child: Text(context.t(const LText('Preview as traveller', 'Xem như du khách')), maxLines: 1, overflow: TextOverflow.ellipsis))),
+                              Flexible(child: TextButton(onPressed: () => context.push('/poi/${p.slug}', extra: 'm-${p.id}'), child: Text(context.t(const LText('Preview as traveller', 'Xem như du khách')), maxLines: 1, overflow: TextOverflow.ellipsis))),
                             ])
                           else if (p.status == PlaceStatus.pending)
                             Container(
                               padding: const EdgeInsets.all(12),
                               decoration: BoxDecoration(color: AppColors.sunSoft, borderRadius: BorderRadius.circular(AppRadius.medium)),
-                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                Text(context.t(const LText('An admin is reviewing your place. Usually within 48 hours.', 'Quản trị viên đang xét duyệt. Thường trong 48 giờ.')), style: const TextStyle(fontSize: 13)),
-                                const SizedBox(height: 8),
-                                OutlinedButton.icon(
-                                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40)),
-                                  onPressed: () {
-                                    ref.read(merchantPlacesProvider.notifier).approve(p.id);
-                                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.t(const LText('Approved — it now appears to travellers', 'Đã duyệt — địa điểm đã hiển thị với du khách')))));
-                                  },
-                                  icon: const Icon(Icons.admin_panel_settings_outlined, size: 18),
-                                  label: Text(context.t(const LText('Demo: simulate admin approval', 'Demo: giả lập admin duyệt'))),
-                                ),
-                              ]),
+                              child: Text(
+                                isAdmin
+                                    ? context.t(const LText('Waiting for your review.', 'Đang chờ bạn duyệt.'))
+                                    : context.t(const LText('An admin is reviewing your place. Usually within 48 hours.', 'Quản trị viên đang xét duyệt. Thường trong 48 giờ.')),
+                                style: const TextStyle(fontSize: 13),
+                              ),
+                            )
+                          else if (p.status == PlaceStatus.rejected && p.rejectReason != null)
+                            Text('${context.t(const LText('Reason', 'Lý do'))}: ${p.rejectReason}', style: const TextStyle(color: AppColors.danger, fontSize: 13)),
+                          const SizedBox(height: 6),
+                          Wrap(spacing: 8, children: [
+                            if (isAdmin && p.status != PlaceStatus.approved)
+                              FilledButton.icon(
+                                style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
+                                onPressed: () => _run(context, () => ref.read(merchantPlacesProvider.notifier).review(p.id!, approve: true), const LText('Approved — it now appears to travellers', 'Đã duyệt — địa điểm đã hiển thị với du khách')),
+                                icon: const Icon(Icons.check_rounded, size: 18),
+                                label: Text(context.t(const LText('Approve', 'Duyệt'))),
+                              ),
+                            if (isAdmin && p.status != PlaceStatus.rejected)
+                              OutlinedButton.icon(
+                                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40), foregroundColor: AppColors.danger),
+                                onPressed: () async {
+                                  final reason = await _askReason(context);
+                                  if (reason != null && context.mounted) await _run(context, () => ref.read(merchantPlacesProvider.notifier).review(p.id!, approve: false, reason: reason), const LText('Rejected', 'Đã từ chối'));
+                                },
+                                icon: const Icon(Icons.close_rounded, size: 18),
+                                label: Text(context.t(const LText('Reject', 'Từ chối'))),
+                              ),
+                            OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40)),
+                              onPressed: () => context.push('/m/places/edit', extra: p),
+                              icon: const Icon(Icons.edit_outlined, size: 18),
+                              label: Text(context.t(const LText('Edit', 'Sửa'))),
                             ),
+                            TextButton.icon(
+                              style: TextButton.styleFrom(minimumSize: const Size(0, 40), foregroundColor: AppColors.danger),
+                              onPressed: () async {
+                                if (await _confirmDelete(context, p.name) && context.mounted) await _run(context, () => ref.read(merchantPlacesProvider.notifier).remove(p.id!), const LText('Place deleted', 'Đã xoá địa điểm'));
+                              },
+                              icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                              label: Text(context.t(const LText('Delete', 'Xoá'))),
+                            ),
+                          ]),
                         ]),
                       );
                     },
@@ -137,7 +207,7 @@ class MerchantAccountScreen extends ConsumerWidget {
             child: Row(children: [
               const CircleAvatar(radius: 30, backgroundColor: AppColors.accentSoft, child: Icon(Icons.storefront_rounded, size: 30, color: AppColors.accent)),
               const SizedBox(width: 16),
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(auth.displayName ?? '', style: Theme.of(context).textTheme.titleLarge), Text(auth.email ?? '', style: const TextStyle(color: AppColors.muted, fontSize: 13)), const SizedBox(height: 4), Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2), decoration: BoxDecoration(color: AppColors.accentSoft, borderRadius: BorderRadius.circular(4)), child: Text(l10n.roleMerchant, style: const TextStyle(color: AppColors.accent, fontWeight: FontWeight.w700, fontSize: 12)))])),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(auth.displayName ?? '', style: Theme.of(context).textTheme.titleLarge), Text(auth.email ?? '', style: const TextStyle(color: AppColors.muted, fontSize: 13)), const SizedBox(height: 4), Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2), decoration: BoxDecoration(color: AppColors.accentSoft, borderRadius: BorderRadius.circular(4)), child: Text(auth.isAdmin ? 'Admin' : l10n.roleMerchant, style: const TextStyle(color: AppColors.accent, fontWeight: FontWeight.w700, fontSize: 12)))])),
             ]),
           ),
           const Divider(),
