@@ -16,7 +16,8 @@ class Photo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final width = thumbnailWidth;
-    final cacheWidth = width == null ? null : (width * MediaQuery.devicePixelRatioOf(context)).round().clamp(1, 512);
+    // Luôn giới hạn kích thước giải mã: ảnh gốc ~1000px, giải mã đủ cỡ cho mỗi thẻ làm khựng khi cuộn.
+    final cacheWidth = width == null ? 720 : (width * MediaQuery.devicePixelRatioOf(context)).round().clamp(1, 512);
     Widget img = Stack(fit: StackFit.expand, children: [
       if (asset == null)
         const ColoredBox(color: AppColors.surface)
