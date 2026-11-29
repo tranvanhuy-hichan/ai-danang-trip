@@ -1,6 +1,11 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/api/api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/guide_knowledge.dart';
 import '../../data/pois.dart';
@@ -9,13 +14,14 @@ import '../../shared/lang.dart';
 import '../../shared/widgets/photo.dart';
 import '../../shared/widgets/poi_card.dart';
 
-/// Hướng dẫn viên ảo (F06): trả lời CHỈ dựa trên kho tri thức, luôn kèm nguồn; gợi ý địa điểm liên quan.
-/// Hiện là bản mô phỏng RAG chạy offline; khi có backend sẽ gọi `POST /chat` (SSE).
-class ChatScreen extends StatefulWidget {
+final demoChatProvider = Provider<bool>((ref) => const bool.fromEnvironment('DEMO_CHAT'));
+
+/// Hướng dẫn viên ảo dùng Gemini qua FastAPI.
+class ChatScreen extends ConsumerStatefulWidget {
   const ChatScreen({super.key});
 
   @override
-  State<ChatScreen> createState() => _ChatScreenState();
+  ConsumerState<ChatScreen> createState() => _ChatScreenState();
 }
 
 class _Msg {
@@ -25,12 +31,18 @@ class _Msg {
   const _Msg.bot(this.answer)
       : fromUser = false,
         text = null;
+  const _Msg.live(this.text)
+      : fromUser = false,
+        answer = null;
   final bool fromUser;
   final String? text;
   final GuideAnswer? answer;
 }
 
-class _ChatScreenState extends State<ChatScreen> {
+class _ChatScreenState extends ConsumerState<ChatScreen> {
+  static const _messageLimit = 4000;
+  final _history = <Map<String, String>>[];
+  CancelToken? _request;
   final _input = TextEditingController();
   final _scroll = ScrollController();
   final _messages = <_Msg>[];
@@ -38,6 +50,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   void dispose() {
+    _request?.cancel();
     _input.dispose();
     _scroll.dispose();
     super.dispose();
@@ -49,20 +62,67 @@ class _ChatScreenState extends State<ChatScreen> {
 
   Future<void> _send(String raw) async {
     final text = raw.trim();
-    if (text.isEmpty || _typing) return;
+    if (text.isEmpty || text.length > _messageLimit || _typing) return;
     setState(() {
       _messages.add(_Msg.user(text));
       _typing = true;
     });
     _input.clear();
     _toBottom();
-    await Future<void>.delayed(const Duration(milliseconds: 1000));
-    if (!mounted) return;
+    if (ref.read(demoChatProvider)) {
+      setState(() {
+        _messages.add(_Msg.bot(answerFor(text)));
+        _typing = false;
+      });
+      _toBottom();
+      return;
+    }
+
+    final token = CancelToken();
+    _request = token;
+    try {
+      final result = await ref.read(dioProvider).post<Map<String, dynamic>>(
+        '/chat',
+        data: {'message': text, 'history': _history},
+        options: Options(receiveTimeout: const Duration(seconds: 115)),
+        cancelToken: token,
+      );
+      if (!mounted) return;
+      final answer = result.data?['answer'];
+      if (answer is! String || answer.trim().isEmpty) {
+        _showError(text, const LText('Gemini returned an empty answer.', 'Gemini trả lời rỗng.'));
+        return;
+      }
+      if (answer.length <= 16000) {
+        _history.add({'question': text, 'answer': answer});
+        if (_history.length > 6) _history.removeAt(0);
+      }
+      setState(() {
+        _messages.add(_Msg.live(answer));
+        _typing = false;
+      });
+    } on DioException catch (error) {
+      if (!mounted) return;
+      final message = switch (error.response?.statusCode) {
+        401 => const LText('Sign in again to continue chatting.', 'Hãy đăng nhập lại để tiếp tục chat.'),
+        429 => const LText('Too many messages. Try again in a moment.', 'Bạn gửi quá nhiều tin nhắn. Hãy chờ một chút rồi thử lại.'),
+        504 => const LText('Gemini took too long. Please try again.', 'Gemini phản hồi quá lâu. Hãy thử lại.'),
+        _ => const LText('Chat is temporarily unavailable. Please try again.', 'Chat tạm thời gián đoạn. Hãy thử lại.'),
+      };
+      _showError(text, message);
+    } finally {
+      _request = null;
+    }
+    _toBottom();
+  }
+
+  void _showError(String question, LText error) {
     setState(() {
-      _messages.add(_Msg.bot(answerFor(text)));
+      _messages.removeLast();
       _typing = false;
     });
-    _toBottom();
+    if (_input.text.isEmpty) _input.text = question;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.t(error))));
   }
 
   @override
@@ -71,7 +131,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(onPressed: () => context.pop(), icon: const Icon(Icons.arrow_back_rounded)),
+        leading: IconButton(onPressed: () => context.canPop() ? context.pop() : context.go('/home'), icon: const Icon(Icons.arrow_back_rounded)),
         title: Row(children: [
           const CircleAvatar(radius: 17, backgroundColor: AppColors.accentSoft, child: Icon(Icons.support_agent_rounded, color: AppColors.accent, size: 20)),
           const SizedBox(width: 10),
@@ -110,7 +170,8 @@ class _ChatScreenState extends State<ChatScreen> {
                   itemBuilder: (_, i) {
                     if (i == _messages.length) return const _TypingBubble();
                     final m = _messages[i];
-                    return m.fromUser ? _UserBubble(text: m.text!) : _BotBubble(answer: m.answer!);
+                    if (m.fromUser) return _UserBubble(text: m.text!);
+                    return _BotBubble(answer: m.answer, text: m.text);
                   },
                 ),
         ),
@@ -119,7 +180,7 @@ class _ChatScreenState extends State<ChatScreen> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
             child: Row(children: [
-              Expanded(child: TextField(controller: _input, decoration: InputDecoration(hintText: l10n.askGuideHint, isDense: true), textInputAction: TextInputAction.send, onSubmitted: _send)),
+              Expanded(child: TextField(controller: _input, maxLength: _messageLimit, decoration: InputDecoration(hintText: l10n.askGuideHint, isDense: true, counterText: ''), textInputAction: TextInputAction.send, onSubmitted: _send)),
               const SizedBox(width: 10),
               Tooltip(
                 message: l10n.send,
@@ -155,12 +216,14 @@ class _UserBubble extends StatelessWidget {
 }
 
 class _BotBubble extends StatelessWidget {
-  const _BotBubble({required this.answer});
-  final GuideAnswer answer;
+  const _BotBubble({this.answer, this.text});
+  final GuideAnswer? answer;
+  final String? text;
 
   @override
   Widget build(BuildContext context) {
-    final pois = [for (final id in answer.poiIds) ?poiOrNull(id)];
+    final answer = this.answer;
+    final pois = [if (answer != null) for (final id in answer.poiIds) ?poiOrNull(id)];
     return Align(
       alignment: Alignment.centerLeft,
       child: Container(
@@ -169,13 +232,35 @@ class _BotBubble extends StatelessWidget {
         constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.88),
         decoration: const BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.only(topLeft: Radius.circular(14), topRight: Radius.circular(14), bottomLeft: Radius.circular(3), bottomRight: Radius.circular(14))),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(context.t(answer.text), style: const TextStyle(height: 1.5, fontSize: 15)),
-          const SizedBox(height: 10),
-          Row(children: [
-            const Icon(Icons.menu_book_outlined, size: 14, color: AppColors.muted),
-            const SizedBox(width: 6),
-            Expanded(child: Text('${context.t(const LText('Source', 'Nguồn'))}: ${answer.source}', style: const TextStyle(color: AppColors.muted, fontSize: 12))),
-          ]),
+          if (text != null)
+            SelectionArea(
+              child: MarkdownBody(
+                data: text!,
+                styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
+                  p: const TextStyle(height: 1.5, fontSize: 15),
+                  h1: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
+                  h2: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                  h3: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                  listIndent: 18,
+                ),
+                imageBuilder: (_, _, alt) => Text(alt ?? ''),
+                onTapLink: (_, href, _) async {
+                  final uri = href == null ? null : Uri.tryParse(href);
+                  if (uri == null || !uri.hasAuthority || !{'https', 'http'}.contains(uri.scheme)) return;
+                  await launchUrl(uri, mode: LaunchMode.externalApplication);
+                },
+              ),
+            )
+          else
+            Text(context.t(answer!.text), style: const TextStyle(height: 1.5, fontSize: 15)),
+          if (answer != null) ...[
+            const SizedBox(height: 10),
+            Row(children: [
+              const Icon(Icons.menu_book_outlined, size: 14, color: AppColors.muted),
+              const SizedBox(width: 6),
+              Expanded(child: Text('${context.t(const LText('Source', 'Nguồn'))}: ${answer.source}', style: const TextStyle(color: AppColors.muted, fontSize: 12))),
+            ]),
+          ],
           if (pois.isNotEmpty) ...[
             const SizedBox(height: 12),
             SizedBox(

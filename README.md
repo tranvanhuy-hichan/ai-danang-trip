@@ -1,6 +1,6 @@
 # DanangTrip AI
 
-*Plan Smart – Travel Better.* A smart-travel platform for Da Nang powered by AI agents (OpenClaw). Team project for DevFest 2026: Trần Văn Huy, Trần Thế Tài, Quê Định Anh Tú.
+*Plan Smart – Travel Better.* A smart-travel platform for Da Nang powered by Gemini API. Team project for DevFest 2026: Trần Văn Huy, Trần Thế Tài, Quê Định Anh Tú.
 
 The system documentation is in Vietnamese. Start with [docs/README.md](docs/README.md).
 
@@ -37,8 +37,10 @@ Other useful `make` targets: `up` (build and run the whole stack), `down`, `logs
 
 ## Tech stack
 
-Flutter and Dart · Python backend with Alembic · PostgreSQL 16 + PostGIS + pgvector · Redis · Docker Compose · Cloudflare tunnel · multi-agent design based on OpenClaw.
+Flutter and Dart · Python backend with Alembic · PostgreSQL 16 + PostGIS + pgvector · Redis · Docker Compose · Cloudflare tunnel · Gemini function calling + read-only database tools.
 
 ## Status
 
 Early stage. The Flutter app runs on sample data and the documentation describes the full target system. See [docs/05-ke-hoach-trien-khai-30-phan-tram.md](docs/05-ke-hoach-trien-khai-30-phan-tram.md) for the scope that was planned first.
+
+See [backend setup](backend/README.md#gemini-cli) for Gemini configuration and CLI commands.

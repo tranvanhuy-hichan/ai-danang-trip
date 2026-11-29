@@ -9,7 +9,7 @@
 4. **Doanh nghiệp địa phương nhỏ** (quán ăn, homestay, làng nghề) khó tiếp cận đúng khách du lịch.
 
 ## 2. Giải pháp
-**DanangTrip AI** = *Danang* + *Trip* + *AI*. Du khách mô tả nhu cầu bằng ngôn ngữ tự nhiên/biểu mẫu (số người, ngân sách, số ngày, sở thích, có em bé…). **AI Agent (OpenClaw)** đọc yêu cầu, gọi công cụ (CSDL địa điểm, bản đồ, thời tiết, sự kiện) và tính toán ra **lịch trình tối ưu**. Lịch trình có thể **sửa tay** hoặc **nhờ AI sửa**, và **tự thích ứng** khi thời tiết/sự kiện thay đổi.
+**DanangTrip AI** = *Danang* + *Trip* + *AI*. Du khách mô tả nhu cầu bằng ngôn ngữ tự nhiên/biểu mẫu (số người, ngân sách, số ngày, sở thích, có em bé…). **Trợ lý Gemini** đọc yêu cầu, gọi công cụ (CSDL địa điểm, bản đồ, thời tiết, sự kiện) và tính toán ra **lịch trình tối ưu**. Lịch trình có thể **sửa tay** hoặc **nhờ AI sửa**, và **tự thích ứng** khi thời tiết/sự kiện thay đổi.
 
 Kết nối ba bên: **Du khách – Trí tuệ nhân tạo – Đối tác kinh doanh địa phương**.
 

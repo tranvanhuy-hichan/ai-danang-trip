@@ -48,19 +48,23 @@ psql: ## Mở psql vào database
 clean: ## Tắt và XOÁ volume dữ liệu (mất DB!)
 	@read -p "Xoá toàn bộ dữ liệu DB? [y/N] " a && [ "$$a" = y ] && $(PROD) down -v
 
-# --- AI agent (OpenClaw + MCP) ---
-.PHONY: agent-db agent-mcp agent-setup agent-ask agent-test
+# --- Gemini + công cụ đọc DB ---
+export Q
+.PHONY: agent-db agent-mcp agent-setup agent-ask agent-chat agent-test
 agent-db: ## Áp migration tạo schema `agent` + role agent_ro (DB dev ở localhost)
 	cd backend && set -a && . ../.env && set +a && .venv/bin/alembic upgrade head
 
 agent-mcp: ## Chạy MCP server trong Docker (HTTP + Bearer token)
 	$(COMPOSE) --profile agent up -d --build agent-mcp
 
-agent-setup: ## Đăng ký agent + MCP (HTTP, Docker) vào OpenClaw — chạy `make agent-mcp` trước
-	scripts/openclaw-setup.sh
+agent-setup: ## Kiểm tra cấu hình Gemini và công cụ đọc DB
+	cd backend && .venv/bin/python -m agent_mcp.gemini --check
 
-agent-ask: ## Hỏi agent: make agent-ask Q="Quán cà phê gần cầu Rồng?"
-	openclaw agent --agent danangtrip -m "$(Q)"
+agent-ask: ## Hỏi Gemini: make agent-ask Q="Quán cà phê gần cầu Rồng?"
+	cd backend && .venv/bin/python -m agent_mcp.gemini --message="$$Q"
 
-agent-test: ## Thử nhanh các tool MCP (không cần OpenClaw)
+agent-chat: ## Hỏi đáp nhiều lượt trong cùng phiên
+	cd backend && .venv/bin/python -m agent_mcp.gemini --interactive
+
+agent-test: ## Thử nhanh các tool MCP (không cần Gemini)
 	cd backend && .venv/bin/python -m agent_mcp.selftest

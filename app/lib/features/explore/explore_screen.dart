@@ -47,7 +47,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     final l10n = AppLocalizations.of(context);
     final filter = ref.watch(exploreFilterProvider);
     final feed = ref.watch(feedProvider);
-    final saved = ref.watch(savedProvider);
+    final hasSaved = ref.watch(savedProvider.select((items) => items.isNotEmpty));
     final labels = {ExploreFilter.all: l10n.filterAll, ExploreFilter.food: l10n.interestFood, ExploreFilter.beach: l10n.interestBeach, ExploreFilter.culture: l10n.interestCulture};
     final now = DateTime.now();
 
@@ -70,7 +70,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
             subtitle: context.t(const LText('Places picked for you in Da Nang', 'Địa điểm chọn cho bạn ở Đà Nẵng')),
             actions: [
               HeaderAction(icon: Icons.search_rounded, tooltip: l10n.searchHint, onTap: () => context.push('/search')),
-              HeaderAction(icon: Icons.favorite_border_rounded, tooltip: l10n.saved, badge: saved.isNotEmpty, onTap: () => context.push('/saved')),
+              HeaderAction(icon: Icons.favorite_border_rounded, tooltip: l10n.saved, badge: hasSaved, onTap: () => context.push('/saved')),
             ],
           ),
           SizedBox(
@@ -130,13 +130,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                   padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
                   itemCount: pois.length,
                   separatorBuilder: (_, _) => const SizedBox(height: 28),
-                  itemBuilder: (_, i) {
-                    final poi = pois[i];
-                    return Reveal(
-                      index: i,
-                      child: PoiCard(poi: poi, saved: saved.contains(poi.id), onSave: () => ref.read(savedProvider.notifier).toggle(poi.id), onAdd: () => showAddToTripSheet(context, poi)),
-                    );
-                  },
+                  itemBuilder: (_, i) => _ExplorePoiCard(key: ValueKey(pois[i].id), poi: pois[i]),
                 );
               },
             ),
@@ -145,4 +139,18 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
       ),
     );
   }
+}
+
+
+class _ExplorePoiCard extends ConsumerWidget {
+  const _ExplorePoiCard({super.key, required this.poi});
+  final Poi poi;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => PoiCard(
+        poi: poi,
+        saved: ref.watch(savedProvider.select((items) => items.contains(poi.id))),
+        onSave: () => ref.read(savedProvider.notifier).toggle(poi.id),
+        onAdd: () => showAddToTripSheet(context, poi),
+      );
 }

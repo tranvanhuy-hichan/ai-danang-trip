@@ -1,6 +1,6 @@
 # 07. Danh sách chức năng chưa nối backend (theo dõi tiến độ)
 
-> App Flutter hiện có **giao diện + logic demo chạy offline** cho gần như mọi chức năng, nhưng **chỉ phần xác thực đã nối API thật**.
+> App Flutter hiện có **giao diện + logic demo chạy offline** cho gần như mọi chức năng, nhưng **xác thực, chat, danh mục, lưu địa điểm và lưu lịch trình của Flutter đã nối API thật**.
 > Tài liệu này liệt kê từng chức năng còn là demo, API cần làm, và nơi mock trong code. Làm xong cái nào thì đổi `[ ]` thành `[x]`.
 >
 > Đặc tả endpoint đầy đủ: [architecture/04-api-spec.md](architecture/04-api-spec.md) · CSDL: [architecture/02-thiet-ke-co-so-du-lieu.md](architecture/02-thiet-ke-co-so-du-lieu.md) · Agent: [architecture/03-kien-truc-agent.md](architecture/03-kien-truc-agent.md)
@@ -15,6 +15,8 @@
 
 ---
 
+Các thao tác chỉnh lịch, ghi chi tiêu và dùng Hoàn tác được đồng bộ bằng snapshot của chuyến đi. Thuật toán xếp lịch vẫn chạy trong Flutter với danh mục Supabase; pipeline Gemini Planner, phiên bản lịch sử và SSE còn chờ.
+
 ## 0. Đã xong (nối API thật)
 - [x] Đăng ký email + mật khẩu — `POST /auth/register` (argon2, role tourist/merchant)
 - [x] Đăng nhập — `POST /auth/login` (giới hạn 10 lần sai/15 phút)
@@ -23,17 +25,17 @@
 - [x] Phiên khách — `POST /auth/guest`
 - [x] Đăng nhập Google (xác minh ID token phía máy chủ) — `POST /auth/oauth/google` *(cần `GOOGLE_CLIENT_IDS`; mới thử bằng giả lập, chưa thử với Google thật)*
 - [x] Hồ sơ — `GET/PATCH /me`
-- [x] CSDL 62 bảng + migration + seed 20 địa điểm (chưa có API đọc)
+- [x] CSDL 62 bảng + migration + seed 25 địa điểm cho môi trường kiểm thử
 
 ---
 
 ## 1. Địa điểm, tìm kiếm, feed (F08/F09/F16) — ưu tiên P0
 | ☐ | Chức năng trong app | Mock ở đâu | API cần làm | Bảng DB |
 |---|---------------------|-----------|-------------|---------|
-| [ ] | Danh sách feed Explore (lọc chủ đề, gia đình/xe đẩy/trong nhà/đang mở) | `data/repositories.dart` (`MockFeedRepository`), `data/pois.dart` | `GET /pois?type&tags&family_friendly&stroller&indoor&open_now&cursor` | `pois`, `poi_tags`, `poi_amenities`, `poi_hours` |
-| [ ] | Chi tiết địa điểm (giờ, giá, tiện ích, câu chuyện văn hoá, mẹo) | `data/pois.dart` | `GET /pois/{id}?lang=` | `pois`, `poi_translations`, `poi_prices`, `poi_media` |
-| [ ] | Tìm kiếm (không phân biệt dấu) | `features/search/search_screen.dart` (lọc cục bộ) | `GET /pois/search?q=` (pg_trgm + unaccent) | `poi_translations` |
-| [ ] | Địa điểm gần đây / điểm gần bản đồ | — | `GET /pois/nearby?lat&lng&radius&open_now` (PostGIS) | `pois` |
+| [x] | Danh sách feed Explore (lọc chủ đề, gia đình/xe đẩy/trong nhà/đang mở) | `data/repositories.dart` (`MockFeedRepository`), `data/pois.dart` | `GET /pois?type&tags&family_friendly&stroller&indoor&open_now&cursor` | `pois`, `poi_tags`, `poi_amenities`, `poi_hours` |
+| [x] | Chi tiết địa điểm (giờ, giá, tiện ích, câu chuyện văn hoá, mẹo) | `data/pois.dart` | `GET /pois/{id}?lang=` | `pois`, `poi_translations`, `poi_prices`, `poi_media` |
+| [x] | Tìm kiếm (không phân biệt dấu) | `features/search/search_screen.dart` (lọc cục bộ) | `GET /pois/search?q=` (pg_trgm + unaccent) | `poi_translations` |
+| [x] | Địa điểm gần đây / điểm gần bản đồ | — | `GET /pois/nearby?lat&lng&radius&open_now` (PostGIS) | `pois` |
 | [ ] | Ảnh địa điểm thật (hiện dùng ảnh trong `assets/`) | `assets/images/` | `GET /pois/{id}/media` + lưu S3/R2 | `poi_media` |
 | [ ] | Mở rộng dữ liệu seed lên ~100 địa điểm + xác minh toạ độ/giờ/giá | `backend/db/seed/data.py` | (nhập liệu) | `pois` |
 | [ ] | Điểm gia đình/accessibility tính từ dữ liệu thật | `data/pois.dart` (số nhập tay) | tính ở backend (`S-accessibility-score`) | `pois`, `poi_amenities` |
@@ -41,13 +43,13 @@
 ## 2. Đã lưu (Wishlist) — P0
 | ☐ | Chức năng | Mock ở đâu | API cần làm | Bảng DB |
 |---|-----------|-----------|-------------|---------|
-| [ ] | Lưu/bỏ lưu địa điểm, danh sách đã lưu | `data/repositories.dart` (`SavedController`, chỉ trong bộ nhớ) | `POST /saved`, `DELETE /saved/{id}`, `GET /saved` | `saved_items`, `collections` |
+| [x] | Lưu/bỏ lưu địa điểm, danh sách đã lưu | `data/repositories.dart` (`SavedController`, chỉ trong bộ nhớ) | `PUT/DELETE /saved/{slug}`, `GET /saved` | `saved_items`, `collections` |
 | [ ] | Ghi sự kiện tương tác feed (xem/lưu/bỏ qua) phục vụ gợi ý & dashboard đối tác | — | `POST /feed/events` | `feed_events` |
 
 ## 3. Tạo chuyến đi & lịch trình AI (F01/F02) — P0 (lõi)
 | ☐ | Chức năng | Mock ở đâu | API cần làm | Bảng DB / Agent |
 |---|-----------|-----------|-------------|-----------------|
-| [ ] | Lưu chuyến đi (yêu cầu của du khách) | `data/repositories.dart` (`TripsController`) | `POST /trips`, `GET /trips`, `GET/PATCH/DELETE /trips/{id}` | `trips` |
+| [x] | Lưu chuyến đi (yêu cầu của du khách) | `data/repositories.dart` (`TripsController`) | `GET /trips`, `GET/PUT/DELETE /trips/{id}` lưu snapshot của Flutter | `trips` |
 | [ ] | **Sinh lịch trình** (chọn điểm → xếp giờ → tối ưu tuyến → kiểm tra) | `data/trip_engine.dart` (`generateItinerary`) | `POST /trips/{id}/itineraries:generate` → `job_id`; `GET /jobs/{id}/events` (SSE tiến độ) | `itineraries`, `itinerary_days`, `itinerary_items`, `agent_jobs`; **Planner Agent** (`S-search-poi`, `S-score-poi`, `S-route-optimize`, `S-schedule-day`, `S-validate-itinerary`) |
 | [ ] | Màn hình "agent đang làm việc" nối với tiến độ thật | `features/trip/trip_wizard_screen.dart` (`_Generating` — 5 bước giả lập theo thời gian) | SSE `GET /jobs/{id}/events` | `agent_jobs`, `agent_steps` |
 | [ ] | **Hiểu yêu cầu bằng lời** ("2 người lớn + 1 bé, 3 ngày, 15 triệu…") | `data/nl_parser.dart` (luật regex vi/en) | `POST /trips/parse-request` (LLM, trả `TripRequest` + trường thiếu) | **Orchestrator** `S-parse-request` |
@@ -70,7 +72,7 @@
 | ☐ | Chức năng | Mock ở đâu | API cần làm | Ghi chú |
 |---|-----------|-----------|-------------|---------|
 | [ ] | Dự báo thời tiết theo ngày trong lịch & ở Home | `data/trip_engine.dart` (`weatherForDate`: số liệu bịa theo ngày) | `GET /trips/{id}/context` (OpenWeather + cache) | `weather_cache` |
-| [ ] | Lịch sự kiện (cầu Rồng phun lửa T7/CN…) | `data/pois.dart` (`event` gắn tay), `eventFor` | `GET /events?from&to` (RRULE) + Admin nhập | `events` |
+| [x] | Lịch sự kiện (cầu Rồng phun lửa T7/CN…) | `data/pois.dart` (`event` gắn tay), `eventFor` | `GET /events?start&end` (RRULE), hiển thị trong thông báo | `events` |
 | [ ] | **Đề xuất đổi lịch khi mưa/sự kiện** (Chấp nhận/Giữ nguyên) | `data/trip_engine.dart` (`buildRainProposal`), nút "Demo: giả lập mưa" | `GET /trips/{id}/proposals`, `POST /proposals/{id}:accept|reject` | `adaptation_proposals`; **Weather & Event Agent** |
 | [ ] | **Theo dõi nền chủ động** (cron/webhook) + gửi thông báo | — (demo chỉ chạy khi bấm nút) | worker `adaptation.check_trip` mỗi 3h + khi có cảnh báo | queue + scheduler |
 | [ ] | Gợi ý thêm sự kiện cuối tuần | `data/trip_engine.dart` (`_eventProposal`) | cùng nhóm `proposals` | |
@@ -114,7 +116,7 @@
 ## 10. Trợ lý AI & hướng dẫn viên văn hoá (F06)
 | ☐ | Chức năng | Mock ở đâu | API cần làm | Ưu tiên |
 |---|-----------|-----------|-------------|---------|
-| [ ] | **Chat hỏi đáp có trích nguồn (RAG)** | `data/guide_knowledge.dart` (9 chủ đề cứng, khớp từ khoá) | `POST /chat` (SSE) → LLM + `S-rag-search` | P0 |
+| [x] | **Chat hỏi đáp qua Gemini** | Hướng dẫn viên gọi FastAPI và tra tri thức từ PostgreSQL | `POST /chat` trả JSON; SSE còn chờ | P0 |
 | [ ] | Kho tri thức văn hoá + embedding đa ngôn ngữ | `backend/db/seed/data.py` (6 chủ đề, chưa có embedding) | tạo embedding, `knowledge_chunks` | P0 |
 | [ ] | Câu chuyện/mẹo theo địa điểm đủ 10 ngôn ngữ | `data/pois.dart` (chỉ vi/en) | `GET /pois/{id}/guide?lang=` + dịch máy có cache | P1 |
 | [ ] | **Audio guide** (đọc to) | `features/poi/poi_detail_screen.dart` (`_CultureCard`: thanh tiến độ giả, **không có âm thanh**) | `POST /tts` | P1; tự phát khi đến gần (geofence) — P2 |
@@ -166,7 +168,7 @@
 ## 14. Hạ tầng
 | ☐ | Hạng mục | Ghi chú |
 |---|----------|---------|
-| [ ] | Agent Service (OpenClaw) + provider LLM | **chưa có tài liệu API của OpenClaw**; cần spike (xem `05-ke-hoach…`) |
+| [ ] | Agent Service + Gemini API | Đã có Gemini CLI và endpoint `POST /api/v1/chat` cho Hướng dẫn viên. Tích hợp vào màn hình lịch trình còn chờ. |
 | [ ] | Worker + hàng đợi (Celery/ARQ + Redis), scheduler | cho sinh lịch, thích ứng chủ động, tổng hợp thống kê |
 | [ ] | Lưu trữ ảnh (S3/R2) | `poi_media`, hoá đơn, giấy tờ xác thực |
 | [ ] | Triển khai thật (HTTPS, tên miền) | cần HTTPS để Google đăng nhập chạy trên điện thoại; hiện chạy `http://IP:cổng` |

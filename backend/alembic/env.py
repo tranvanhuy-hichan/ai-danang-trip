@@ -1,14 +1,12 @@
-import os
-from pathlib import Path
-
 from alembic import context
 from sqlalchemy import create_engine, pool
 
-DEFAULT_URL = "postgresql+psycopg://danangtrip:danangtrip@localhost:5433/danangtrip"
+from app.core.config import get_settings
 
 
 def database_url() -> str:
-    return os.environ.get("DATABASE_URL", DEFAULT_URL)
+    settings = get_settings()
+    return settings.direct_url or settings.database_url
 
 
 def run_migrations_online() -> None:

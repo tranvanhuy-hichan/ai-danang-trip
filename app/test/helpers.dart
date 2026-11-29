@@ -1,7 +1,9 @@
 import 'package:danangtrip_app/core/auth/auth_api.dart';
 import 'package:danangtrip_app/core/auth/token_store.dart';
 import 'package:danangtrip_app/core/l10n/locale_controller.dart';
+import 'package:danangtrip_app/data/catalog_api.dart';
 import 'package:danangtrip_app/data/repositories.dart';
+import 'package:danangtrip_app/features/chat/chat_screen.dart';
 import 'package:danangtrip_app/main.dart';
 import 'package:danangtrip_app/shared/models/itinerary.dart';
 import 'package:flutter/material.dart';
@@ -80,6 +82,8 @@ Future<Widget> pumpApp({String? locale, FakeAuthApi? api, TokenStore? store, Lis
   return ProviderScope(
     overrides: [
       sharedPrefsProvider.overrideWithValue(prefs),
+      demoChatProvider.overrideWithValue(true),
+      liveCatalogProvider.overrideWithValue(false),
       authApiProvider.overrideWithValue(api ?? FakeAuthApi()),
       tokenStoreProvider.overrideWithValue(store ?? MemoryTokenStore()),
       if (trips.isNotEmpty) tripsProvider.overrideWith(() => SeededTrips(trips)),

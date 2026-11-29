@@ -7,6 +7,21 @@ import '../shared/models/poi.dart';
 
 /// Đang mở cửa vào thời điểm [now] không (theo giờ mở cửa của địa điểm).
 bool isOpenAt(Poi p, DateTime now) {
+  final weekly = p.weeklyHours;
+  if (weekly != null) {
+    final local = now.toUtc().add(const Duration(hours: 7));
+    final day = local.weekday % 7;
+    final minute = local.hour * 60 + local.minute;
+    final today = weekly[day];
+    if (today != null) {
+      final opens = Poi.minutes(today.$1);
+      final closes = Poi.minutes(today.$2);
+      if (minute >= opens && (opens >= closes || minute < closes || closes == 1439)) return true;
+    }
+    final yesterday = weekly[(day + 6) % 7];
+    return yesterday != null && Poi.minutes(yesterday.$1) >= Poi.minutes(yesterday.$2) &&
+        minute < Poi.minutes(yesterday.$2);
+  }
   final open = p.openMinutes, close = p.closeMinutes;
   if (open == null || close == null) return true;
   final m = now.hour * 60 + now.minute;

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -29,15 +30,17 @@ import '../auth/auth_controller.dart';
 
 const _touristTabs = {'/home', '/explore', '/trips', '/me'};
 
-/// Chuyển trang mượt: mờ dần + trượt nhẹ (thay hiệu ứng mặc định của Material).
 Page<void> _page(GoRouterState state, Widget child) => CustomTransitionPage<void>(
       key: state.pageKey,
-      child: child,
-      transitionDuration: const Duration(milliseconds: 320),
-      reverseTransitionDuration: const Duration(milliseconds: 260),
-      transitionsBuilder: (_, animation, _, child) {
-        final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic);
-        return FadeTransition(opacity: curved, child: SlideTransition(position: Tween(begin: const Offset(0.04, 0), end: Offset.zero).animate(curved), child: child));
+      child: HeroMode(enabled: !kIsWeb, child: RepaintBoundary(child: child)),
+      transitionDuration: const Duration(milliseconds: kIsWeb ? 140 : 240),
+      reverseTransitionDuration: const Duration(milliseconds: kIsWeb ? 120 : 200),
+      transitionsBuilder: (context, animation, _, child) {
+        if (MediaQuery.disableAnimationsOf(context)) return child;
+        return FadeTransition(
+          opacity: animation.drive(CurveTween(curve: Curves.easeOut)),
+          child: child,
+        );
       },
     );
 
@@ -73,11 +76,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/ticket/:id', pageBuilder: (_, s) => _page(s, TicketScreen(ticketId: s.pathParameters['id']!))),
       GoRoute(
         path: '/poi/:id',
-        pageBuilder: (_, s) => CustomTransitionPage<void>(
-          key: s.pageKey,
-          child: PoiDetailScreen(poiId: s.pathParameters['id']!, heroTag: s.extra as String?),
-          transitionDuration: const Duration(milliseconds: 380),
-          transitionsBuilder: (_, animation, _, child) => FadeTransition(opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut), child: child),
+        pageBuilder: (_, s) => _page(
+          s,
+          PoiDetailScreen(poiId: s.pathParameters['id']!, heroTag: s.extra as String?),
         ),
       ),
       GoRoute(path: '/poi/:id/book', pageBuilder: (_, s) => _page(s, BookingScreen(poiId: s.pathParameters['id']!))),

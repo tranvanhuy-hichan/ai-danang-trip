@@ -1,0 +1,5 @@
+.env
+.env.production
+.dart_tool
+build
+.env.local

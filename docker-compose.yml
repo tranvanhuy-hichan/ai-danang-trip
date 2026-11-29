@@ -62,7 +62,7 @@ services:
     depends_on: [backend, web]
 
   # --- AI agent: MCP server (DB chỉ đọc). Chạy: docker compose --profile agent up -d --build agent-mcp ---
-  # OpenClaw (chạy trên máy) nối tới http://127.0.0.1:${AGENT_MCP_PORT}/mcp kèm header Authorization: Bearer <AGENT_MCP_TOKEN>.
+  # MCP client nối tới http://127.0.0.1:${AGENT_MCP_PORT}/mcp kèm Bearer token. Gemini CLI gọi công cụ ngay trong Python.
   agent-mcp:
     profiles: [agent]
     build:

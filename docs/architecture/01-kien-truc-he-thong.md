@@ -32,14 +32,14 @@
    └────────────┘  └────────────┘  └────────────┘  └─────┬────────┘
                                                          │
                     ┌────────────────────────────────────▼─────────┐
-                    │ Agent Service (OpenClaw runtime)             │
+                    │ Agent Service (Python + Gemini API)          │
                     │ Orchestrator → Planner/Budget/Weather&Event/ │
                     │ Cultural/Merchant-Match agents + Skills/Tools│
                     └───────┬────────────────────────┬─────────────┘
                             │ tool calls (HTTP/MCP)  │ LLM API
                 ┌───────────▼─────────┐        ┌─────▼──────┐
-                │ Core Backend Tools  │        │ LLM provider│
-                │ (POI search, route, │        │ (Claude…)  │
+                │ Core Backend Tools  │        │ Gemini API  │
+                │ (POI search, route, │        │             │
                 │ weather, events…)   │        └────────────┘
                 └─────────────────────┘
    Ngoài: Maps/Routing · Weather API · Payment · Email/Push · OCR/Vision
@@ -49,8 +49,8 @@
 | Lớp | Chọn | Lý do |
 |-----|------|-------|
 | App (**đã chốt**) | **Flutter (Dart)**: app du khách Android/iOS; Merchant & Admin Portal dùng **Flutter Web** (cùng codebase, chung package `core`). State: Riverpod; routing: go_router; HTTP: dio + client sinh từ OpenAPI; bản đồ: `flutter_map`/`maplibre_gl`; i18n: `flutter_localizations` + ARB; SSE: `dio` stream; push: FCM; ảnh: `image_picker`; QR: `mobile_scanner`/`qr_flutter` | Một codebase cho mobile + web; UI mượt; phù hợp demo trên điện thoại |
-| Backend (**đã chốt**) | **Python 3.12 + FastAPI** (async), Pydantic v2, SQLAlchemy 2 + Alembic, asyncpg, Celery/ARQ + Redis cho job nền, APScheduler cho cron | Cùng ngôn ngữ với OpenClaw/LLM SDK và OR-Tools → không cần service riêng cho solver; OpenAPI tự sinh cho Flutter |
-| Agent | **OpenClaw** (runtime agent + skills) gọi LLM | Theo yêu cầu đề bài; skill = đơn vị khả năng có thể kiểm thử |
+| Backend (**đã chốt**) | **Python 3.12 + FastAPI** (async), Pydantic v2, SQLAlchemy 2 + Alembic, asyncpg, Celery/ARQ + Redis cho job nền, APScheduler cho cron | Cùng ngôn ngữ với phần tích hợp Gemini và OR-Tools → không cần service riêng cho solver; OpenAPI tự sinh cho Flutter |
+| Agent | **Gemini API** gọi công cụ do Python thực thi | Dùng chung công cụ chỉ đọc và chỉ dẫn nghiệp vụ |
 | Solver tuyến | Google **OR-Tools** (TSP-TW) chạy trực tiếp trong backend Python (worker) | Tối ưu tuyến xác định, không phụ thuộc LLM |
 | DB | **PostgreSQL 16 + PostGIS + pgvector** | Quan hệ + địa lý + vector RAG trong 1 hệ |
 | Cache/Queue | Redis (+ BullMQ/Celery) | Cache route/weather, lock đặt vé, job nền |
@@ -73,7 +73,7 @@ devfest-danang-trip-ai/
 │  │  │                      # budget, context, booking, voucher, admin, notification
 │  │  │   └─ <module>/       # router.py, schemas.py, models.py, service.py
 │  │  ├─ providers/          # llm, routing, weather, payment (interface + real + mock)
-│  │  ├─ agents/             # OpenClaw: orchestrator, planner, budget, ctx, cultural, match
+│  │  ├─ agents/             # Điều phối các tác vụ Gemini dự kiến
 │  │  │   └─ skills/         # mỗi skill 1 file, có schema vào/ra
 │  │  ├─ workers/            # celery/arq tasks, scheduler (adapt_check)
 │  │  └─ tests/ (unit, integration, agent_eval)

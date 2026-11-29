@@ -1,4 +1,4 @@
-"""Chạy: python -m agent_mcp            (stdio — OpenClaw chạy trực tiếp)
+"""Chạy: python -m agent_mcp            (stdio cho MCP client)
         python -m agent_mcp --http     (streamable HTTP + Bearer token — dùng trong Docker)"""
 import os
 import sys

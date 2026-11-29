@@ -9,19 +9,25 @@ import math
 import os
 import re
 import uuid
+from pathlib import Path
 from typing import Any
+
+from dotenv import load_dotenv
 
 import psycopg
 from psycopg.rows import dict_row
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
+from typing_extensions import NotRequired, TypedDict
+
+load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 
 DSN = os.environ.get("AGENT_DATABASE_URL", "postgresql://agent_ro:agent_ro_dev@localhost:5433/danangtrip")
 MAX_ROWS = 200
 MAX_CELL_CHARS = 1500
 TZ = dt.timezone(dt.timedelta(hours=7))  # Asia/Ho_Chi_Minh
 
-# Mọi tool đều chỉ đọc -> khai báo để OpenClaw không đòi phê duyệt từng lần gọi
+# Khai báo quyền chỉ đọc cho các MCP client.
 READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False)
 
 mcp = FastMCP("danangtrip-db", instructions="Dữ liệu du lịch Đà Nẵng (chỉ đọc). Bắt đầu bằng db_schema nếu cần biết cột.")
@@ -235,8 +241,14 @@ def _haversine_m(lat1, lng1, lat2, lng2) -> float:
     return 2 * r * math.asin(math.sqrt(a))
 
 
+class TravelPoint(TypedDict):
+    lat: float
+    lng: float
+    name: NotRequired[str | None]
+
+
 @mcp.tool(annotations=READ_ONLY)
-def estimate_travel(points: list[dict], mode: str = "motorbike") -> dict:
+def estimate_travel(points: list[TravelPoint], mode: str = "motorbike") -> dict:
     """ƯỚC LƯỢNG (không phải chỉ đường thật) quãng đường/thời gian di chuyển lần lượt giữa các điểm.
     points: [{"name": "...", "lat": 16.06, "lng": 108.22}, ...]. mode: walk|motorbike|car. Dùng đường chim bay × 1.3, tốc độ đô thị."""
     speed = {"walk": 4.5, "motorbike": 25.0, "car": 22.0}.get(mode)

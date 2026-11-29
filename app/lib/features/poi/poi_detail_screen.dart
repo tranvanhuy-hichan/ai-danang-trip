@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../data/catalog_api.dart';
 import '../../data/poi_utils.dart';
 import '../../data/pois.dart';
 import '../../data/repositories.dart';
@@ -27,8 +28,13 @@ class PoiDetailScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final poi = poiOrNull(poiId);
     final l10n = AppLocalizations.of(context);
+    final live = ref.watch(liveCatalogProvider) && !extraPois.any((p) => p.id == poiId);
+    final detail = live ? ref.watch(catalogDetailProvider(poiId)) : null;
+    final poi = live ? detail?.value ?? catalogPoiOrNull(poiId) : poiOrNull(poiId);
+    if (poi == null && detail?.isLoading == true) {
+      return Scaffold(appBar: AppBar(), body: const Center(child: CircularProgressIndicator()));
+    }
     if (poi == null) return Scaffold(appBar: AppBar(), body: Center(child: Text(l10n.errorGeneric)));
 
     final lang = context.lang;

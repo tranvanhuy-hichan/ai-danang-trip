@@ -32,6 +32,7 @@ class Poi {
     this.isOutdoor = true,
     this.durationMin = 60,
     this.hours = '07:00–17:00',
+    this.weeklyHours,
     this.tags = const {},
     this.familyScore = 70,
     this.accessScore = 60,
@@ -59,6 +60,7 @@ class Poi {
   final bool sponsored;
   final bool isOutdoor;
   final int durationMin;
+  final Map<int, (String, String)>? weeklyHours;
   final String hours; // "07:00–17:00" hoặc "24h"
   final Set<String> tags; // food, beach, culture, history, nature, nightlife, shopping, relax, adventure, family
   final int familyScore; // 0..100
@@ -79,14 +81,14 @@ class Poi {
 
   String nameFor(String lang) => lang == 'vi' ? nameVi : name;
 
-  static int _minutes(String hhmm) {
+  static int minutes(String hhmm) {
     final p = hhmm.split(':');
     return int.parse(p[0]) * 60 + int.parse(p[1]);
   }
 
   /// Giờ mở/đóng cửa (phút từ 0h); null nếu mở 24h.
-  int? get openMinutes => hours == '24h' ? null : _minutes(hours.split('–').first);
-  int? get closeMinutes => hours == '24h' ? null : _minutes(hours.split('–').last);
+  int? get openMinutes => hours.isEmpty || hours == '24h' ? null : minutes(hours.split('–').first);
+  int? get closeMinutes => hours.isEmpty || hours == '24h' ? null : minutes(hours.split('–').last);
 
   bool get isFree => ticket == null && costPerPerson.$2 == 0;
 }

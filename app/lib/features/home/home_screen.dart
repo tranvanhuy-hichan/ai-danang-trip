@@ -24,7 +24,7 @@ class HomeScreen extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final feed = ref.watch(feedProvider);
     final trips = ref.watch(tripsProvider);
-    final notifications = ref.watch(notificationsProvider).where((n) => n.tripId != null).length;
+    final notifications = ref.watch(notificationsProvider.select((items) => items.where((n) => n.tripId != null).length));
     final lang = context.lang;
     final now = DateTime.now();
     final weather = weatherForDate(now);
@@ -131,7 +131,7 @@ class HomeScreen extends ConsumerWidget {
                         padding: const EdgeInsets.only(right: 14, bottom: 6, top: 2),
                         itemCount: pois.length,
                         separatorBuilder: (_, _) => const SizedBox(width: 10),
-                        itemBuilder: (_, i) => Reveal(index: i, dy: 0, child: PoiTile(poi: pois[i])),
+                        itemBuilder: (_, i) => PoiTile(key: ValueKey(pois[i].id), poi: pois[i]),
                       ),
                       loading: () => ListView.separated(
                         scrollDirection: Axis.horizontal,

@@ -1,7 +1,6 @@
 ---
 name: itinerary-planning
 description: Lập hoặc chỉnh lịch trình du lịch Đà Nẵng theo ngày (giờ giấc, thứ tự tham quan, ăn uống, di chuyển, chi phí ước tính) từ dữ liệu DB. Dùng khi người dùng muốn "xếp lịch", "lên kế hoạch N ngày", "sửa/đổi điểm trong lịch".
-metadata: { "openclaw": { "emoji": "🗓️" } }
 ---
 
 # Lập lịch trình (itinerary-planning)

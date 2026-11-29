@@ -1,8 +1,7 @@
 # Agent workspace
 
 Thư mục này là "bộ não" khai báo của agent DanangTrip: persona, luật vận hành và các skill (hướng dẫn cho LLM).
-Dùng định dạng workspace của OpenClaw (`AGENTS.md`, `SOUL.md`, `skills/<tên>/SKILL.md`) nên có thể nạp bằng
-runtime tự viết trong backend **hoặc** trỏ OpenClaw vào đây.
+Gemini CLI nạp persona, luật vận hành và hướng dẫn tra cứu, hỏi đáp, lập lịch trong thư mục này.
 
 ```
 agent_workspace/
@@ -15,8 +14,8 @@ agent_workspace/
    └─ budget · weather-events · cultural-guide · merchant-matching   # bản nháp, thiết kế sau
 ```
 
-Công cụ nằm ở `backend/agent_mcp/` (MCP server, chỉ đọc). Đăng ký vào OpenClaw: `make agent-mcp && make agent-setup`. Chạy thử: `make agent-ask Q="..."`.
+Công cụ nằm ở `backend/agent_mcp/` (MCP server, chỉ đọc). Chạy `make agent-setup` để kiểm tra cấu hình và `make agent-ask Q="..."` để hỏi Gemini.
 
 **Phân vai:** SKILL.md = hướng dẫn cho LLM *khi nào/cách dùng* công cụ. Công cụ là **code Python xác định** trong `agent_mcp/`, không nằm ở đây. Xem `docs/architecture/03-kien-truc-agent.md`.
 
-Thêm skill: tạo `skills/<tên>/SKILL.md` với frontmatter `name`, `description` (dòng mô tả quyết định khi nào skill được nạp).
+Để thêm skill, tạo `skills/<tên>/SKILL.md` và thêm tên skill vào danh sách nạp trong `agent_mcp/gemini.py`.

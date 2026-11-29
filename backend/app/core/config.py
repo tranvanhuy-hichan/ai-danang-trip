@@ -1,5 +1,6 @@
 from functools import lru_cache
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -7,8 +8,13 @@ class Settings(BaseSettings):
     # Đọc .env ở thư mục gốc dự án (và backend/ nếu có); biến môi trường thật luôn ưu tiên hơn file.
     model_config = SettingsConfigDict(env_file=(".env", "../.env"), extra="ignore")
 
+    gemini_api_key: SecretStr = SecretStr("")
+    gemini_model: str = ""
+
     env: str = "dev"  # dev | prod
     database_url: str = "postgresql+psycopg://danangtrip:danangtrip@localhost:5433/danangtrip"
+
+    direct_url: str = ""  # DSN phiên cho Alembic khi runtime dùng transaction pooler.
 
     # JWT. BẮT BUỘC đổi ở prod (python -c "import secrets; print(secrets.token_urlsafe(48))")
     jwt_secret: str = "dev-only-secret-change-me-dev-only-secret-change-me"

@@ -137,7 +137,7 @@ const minAccessWithStroller = 50;
 bool _accessible(Poi p, bool stroller) => !stroller || p.accessScore >= minAccessWithStroller;
 const _nightOnly = {'han-river', 'dragon-bridge'};
 
-Itinerary generateItinerary(TripRequest r, {required String id}) {
+Itinerary generateItinerary(TripRequest r, {required String id, List<Poi> catalog = allPois}) {
   final start = r.startDate ?? DateTime.now();
   final n = r.numDays == 0 ? 3 : r.numDays;
   final used = <String>{};
@@ -165,10 +165,10 @@ Itinerary generateItinerary(TripRequest r, {required String id}) {
       prev = p;
     }
 
-    final morningPool = allPois.where((p) => _accessible(p, r.stroller) && !_isFood(p) && !_nightOnly.contains(p.id) && p.id != 'hoi-an' && p.id != 'ba-na');
-    final lunchPool = allPois.where((p) => _accessible(p, r.stroller) && (p.type == 'restaurant' || p.id == 'han-market'));
-    final afternoonPool = allPois.where((p) => _accessible(p, r.stroller) && !_nightOnly.contains(p.id) && p.id != 'ba-na' && p.id != 'hoi-an' && p.type != 'restaurant');
-    final eveningPool = allPois.where((p) => _accessible(p, r.stroller) && _nightOnly.contains(p.id));
+    final morningPool = catalog.where((p) => _accessible(p, r.stroller) && !_isFood(p) && !_nightOnly.contains(p.id) && p.id != 'hoi-an' && p.id != 'ba-na');
+    final lunchPool = catalog.where((p) => _accessible(p, r.stroller) && (p.type == 'restaurant' || p.id == 'han-market'));
+    final afternoonPool = catalog.where((p) => _accessible(p, r.stroller) && !_nightOnly.contains(p.id) && p.id != 'ba-na' && p.id != 'hoi-an' && p.type != 'restaurant');
+    final eveningPool = catalog.where((p) => _accessible(p, r.stroller) && _nightOnly.contains(p.id));
 
     String theme;
     if (d == baNaDay) {

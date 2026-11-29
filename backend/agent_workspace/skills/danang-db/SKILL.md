@@ -1,7 +1,6 @@
 ---
 name: danang-db
 description: Truy vấn dữ liệu THẬT của DanangTrip (POI, giờ mở cửa, giá, sự kiện, tri thức văn hoá) qua MCP `danangtrip-db`. Dùng TRƯỚC mọi câu trả lời hay lịch trình có nêu địa điểm, giờ, giá, sự kiện. Chỉ đọc; không sửa dữ liệu.
-metadata: { "openclaw": { "emoji": "🗄️" } }
 user-invocable: false
 ---
 

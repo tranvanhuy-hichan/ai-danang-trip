@@ -73,7 +73,7 @@ class PoiTile extends StatelessWidget {
           boxShadow: [BoxShadow(color: AppColors.accent.withValues(alpha: 0.14), blurRadius: 10, offset: const Offset(0, 3))],
         ),
         child: Column(children: [
-          SizedBox(height: 92, width: double.infinity, child: Hero(tag: tag, child: poiPhoto(poi, radius: 0))),
+          SizedBox(height: 92, width: double.infinity, child: Hero(tag: tag, child: Photo(poi.image, radius: 0, thumbnailWidth: width))),
           Expanded(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 6),

@@ -1,6 +1,6 @@
 # App — DanangTrip AI (Flutter)
 
-Khung ứng dụng cho du khách (Android / iOS / Web). Chạy bằng **dữ liệu mẫu**, chưa nối backend.
+Khung ứng dụng cho du khách (Android / iOS / Web). Đăng nhập và chat gọi FastAPI. Các màn hình du lịch khác hiện dùng dữ liệu mẫu.
 
 ## Chạy
 ```bash
@@ -11,7 +11,7 @@ flutter gen-l10n                 # sinh lib/l10n/app_localizations*.dart từ fi
 flutter run -d chrome            # hoặc: flutter run (thiết bị/emulator)
 flutter test && flutter analyze
 ```
-Bỏ qua màn đăng nhập khi phát triển: thêm `--dart-define=AUTO_GUEST=true`.
+Để thử Gemini, chọn **Dùng thử không cần tài khoản** để tạo phiên khách trên backend. Có thể chạy chat mẫu offline bằng `--dart-define=AUTO_GUEST=true --dart-define=DEMO_CHAT=true`.
 Trỏ tới backend: `flutter run --dart-define=API_BASE_URL=http://localhost:8000/api/v1`
 (Android emulator dùng `10.0.2.2` thay cho `localhost`).
 
@@ -23,7 +23,7 @@ Trỏ tới backend: `flutter run --dart-define=API_BASE_URL=http://localhost:80
 | F01 | Wizard 3 bước: ai đi (người lớn/trẻ/xe đẩy) → ngày, ngân sách, sở thích, nhịp độ → xác nhận |
 | F02 | Màn lịch trình theo ngày: giờ, chi phí, thanh ngân sách, **lý do AI chọn** (dữ liệu mẫu) |
 | F08 | Feed khám phá: lưu ❤, thêm vào chuyến đi (snack bar), nhãn Sponsored / Verified |
-| F06 | Giao diện chat (trả lời giả lập) |
+| F06 | Hướng dẫn viên Gemini qua FastAPI, có chế độ demo offline |
 | Nền | Theme sáng/tối, `Accept-Language` tự gắn trong Dio, repository interface + bản mock |
 
 ## Phong cách giao diện

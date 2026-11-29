@@ -83,7 +83,8 @@ class _TripWizardScreenState extends ConsumerState<TripWizardScreen> {
     setState(() => _generating = true);
     try {
       final itinerary = await ref.read(tripRepositoryProvider).generate(_req);
-      ref.read(tripsProvider.notifier).add(itinerary);
+      if (!mounted) return;
+      await ref.read(tripsProvider.notifier).add(itinerary);
       if (mounted) context.pushReplacement('/trip/${itinerary.id}');
     } catch (_) {
       if (!mounted) return;

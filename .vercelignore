@@ -1,0 +1,11 @@
+.env
+.env.*
+**/.env
+**/.env.*
+**/.vercel
+**/.venv
+**/.dart_tool
+**/.pytest_cache
+**/__pycache__
+app/build
+app/ios/Flutter/ephemeral

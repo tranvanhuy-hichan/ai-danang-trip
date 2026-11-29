@@ -3,3 +3,4 @@ build
 android
 ios
 .env
+.env.production

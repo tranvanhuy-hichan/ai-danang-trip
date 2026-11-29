@@ -1,0 +1,7 @@
+.env
+.env.production
+.venv
+__pycache__
+.pytest_cache
+tests
+.env.local

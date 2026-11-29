@@ -5,23 +5,27 @@ import '../../core/theme/app_theme.dart';
 /// Ảnh từ assets, cắt vừa khung. Thiếu ảnh -> ô xám trung tính (không vẽ giả).
 /// Khi có ảnh thật từ server (`poi_media`) chỉ cần đổi sang Image.network ở đây.
 class Photo extends StatelessWidget {
-  const Photo(this.asset, {super.key, this.radius = AppRadius.medium, this.aspectRatio, this.alignment = Alignment.center, this.child});
+  const Photo(this.asset, {super.key, this.radius = AppRadius.medium, this.aspectRatio, this.alignment = Alignment.center, this.thumbnailWidth, this.child});
   final String? asset;
   final double radius;
   final double? aspectRatio;
   final Alignment alignment; // vị trí giữ lại khi ảnh bị cắt (BoxFit.cover)
+  final double? thumbnailWidth;
   final Widget? child;
 
   @override
   Widget build(BuildContext context) {
+    final width = thumbnailWidth;
+    final cacheWidth = width == null ? null : (width * MediaQuery.devicePixelRatioOf(context)).round().clamp(1, 512);
     Widget img = Stack(fit: StackFit.expand, children: [
       if (asset == null)
         const ColoredBox(color: AppColors.surface)
       else
-        Image.asset(asset!, fit: BoxFit.cover, alignment: alignment, errorBuilder: (_, _, _) => const ColoredBox(color: AppColors.surface)),
+        Image.asset(asset!, cacheWidth: cacheWidth, fit: BoxFit.cover, alignment: alignment, errorBuilder: (_, _, _) => const ColoredBox(color: AppColors.surface)),
       ?child,
     ]);
     if (aspectRatio != null) img = AspectRatio(aspectRatio: aspectRatio!, child: img);
+    if (radius == 0) return img;
     return ClipRRect(borderRadius: BorderRadius.circular(radius), child: img);
   }
 }

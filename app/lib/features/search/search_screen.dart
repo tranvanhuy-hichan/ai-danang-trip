@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../data/catalog_api.dart';
 import '../../data/pois.dart';
 import '../../l10n/app_localizations.dart';
 import '../../shared/lang.dart';
@@ -25,6 +26,15 @@ bool _matches(Poi p, String q) {
   return _fold(q).split(' ').where((w) => w.isNotEmpty).every(hay.contains);
 }
 
+final _resultsProvider = FutureProvider.autoDispose.family<List<Poi>, String>((ref, query) async {
+  final live = ref.watch(liveCatalogProvider);
+  if (!live) return [...allPois, ...extraPois].where((poi) => _matches(poi, query)).toList();
+  final api = ref.watch(catalogApiProvider);
+  await Future<void>.delayed(const Duration(milliseconds: 250));
+  if (!ref.mounted) return [];
+  return api.list('/pois/search', query: {'q': query});
+});
+
 /// Tìm kiếm địa điểm: không phân biệt dấu tiếng Việt, tìm theo tên/khu vực/loại/chủ đề.
 class SearchScreen extends ConsumerStatefulWidget {
   const SearchScreen({super.key});
@@ -46,8 +56,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final all = [...allPois, ...extraPois];
-    final results = _q.trim().isEmpty ? <Poi>[] : all.where((p) => _matches(p, _q)).toList();
+    final query = _q.trim();
+    final remote = query.isEmpty ? null : ref.watch(_resultsProvider(query));
+    final results = remote?.value ?? const <Poi>[];
     final quick = <(String, String)>[
       (l10n.interestFood, 'food'),
       (l10n.interestBeach, 'beach'),
@@ -64,8 +75,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         title: TextField(
           controller: _controller,
           autofocus: true,
+          maxLength: 120,
           textInputAction: TextInputAction.search,
-          decoration: InputDecoration(hintText: l10n.searchHint, border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, filled: false),
+          decoration: InputDecoration(hintText: l10n.searchHint, counterText: '', border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, filled: false),
           onChanged: (v) => setState(() => _q = v),
         ),
         actions: [if (_q.isNotEmpty) IconButton(onPressed: () => setState(() {_controller.clear(); _q = '';}), icon: const Icon(Icons.close_rounded))],
@@ -86,7 +98,14 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   ),
               ]),
             ])
-          : results.isEmpty
+          : remote!.isLoading
+              ? const Center(child: CircularProgressIndicator())
+              : remote.hasError
+                  ? Center(child: TextButton(
+                      onPressed: () => ref.invalidate(_resultsProvider(query)),
+                      child: Text(l10n.retry),
+                    ))
+              : results.isEmpty
               ? Center(child: Padding(padding: const EdgeInsets.all(32), child: Text(context.t(LText('No places found for "$_q"', 'Không tìm thấy địa điểm cho "$_q"')), textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted, fontSize: 16))))
               : ListView.separated(
                   itemCount: results.length,
@@ -98,7 +117,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                         child: Row(children: [
-                          Hero(tag: 'search-${p.id}', child: SizedBox(width: 72, height: 72, child: Photo(p.image))),
+                          Hero(tag: 'search-${p.id}', child: SizedBox(width: 72, height: 72, child: Photo(p.image, thumbnailWidth: 72))),
                           const SizedBox(width: 14),
                           Expanded(
                             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

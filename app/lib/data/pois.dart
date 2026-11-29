@@ -128,8 +128,14 @@ const allPois = <Poi>[
 final _byId = {for (final p in allPois) p.id: p};
 final _extra = <String, Poi>{}; // địa điểm do đối tác đăng ký và đã được duyệt
 
-Poi poiById(String id) => _byId[id] ?? _extra[id]!;
-Poi? poiOrNull(String id) => _byId[id] ?? _extra[id];
+final _catalog = <String, Poi>{};
+
+void registerCatalogPoi(Poi poi) => _catalog[poi.id] = poi;
+
+Poi poiById(String id) => poiOrNull(id)!;
+Poi? catalogPoiOrNull(String id) => _catalog[id];
+
+Poi? poiOrNull(String id) => catalogPoiOrNull(id) ?? _byId[id] ?? _extra[id];
 
 void registerExtraPoi(Poi p) => _extra[p.id] = p;
 void unregisterExtraPoi(String id) => _extra.remove(id);

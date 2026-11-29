@@ -39,13 +39,13 @@ Giá trị cốt lõi nằm ở chuỗi: **Yêu cầu → Agent sinh lịch (có
 ## 3. Backlog theo sprint (gợi ý 3 người)
 Vai trò gợi ý: **Huy** – Agent/AI & backend lịch trình · **Tài** – Backend/DB/Merchant/Admin · **Tú** – Flutter app/UX/bản đồ/feed. Merchant & Admin Portal dùng Flutter Web trong cùng `app/`. *(Điều chỉnh theo thế mạnh thực tế.)*
 
-> **Tiến độ:** ✅ CSDL (schema + migration + seed 20 POI) — xem [`backend/README.md`](../backend/README.md). ✅ Khung Flutter (đăng nhập giả lập, 10 ngôn ngữ, wizard, lịch trình mẫu, feed, chat) — xem [`app/README.md`](../app/README.md). Việc kế tiếp: FastAPI skeleton + auth + API POI, spike OpenClaw, mở rộng seed lên ~100 POI.
+> **Tiến độ:** ✅ CSDL (schema + migration + seed 20 POI) — xem [`backend/README.md`](../backend/README.md). ✅ Khung Flutter (đăng nhập giả lập, 10 ngôn ngữ, wizard, lịch trình mẫu, feed, chat) — xem [`app/README.md`](../app/README.md). Việc kế tiếp: nối Gemini CLI với FastAPI và Flutter, xây API POI và mở rộng seed lên ~100 POI.
 
 ### Sprint 0 — Nền tảng (≈ 3–4 ngày)
 - [ ] Monorepo, CI, Docker Compose (Postgres+PostGIS+pgvector, Redis), migrations.
 - [ ] Skeleton **FastAPI (backend/)** + **Flutter (app/)**; auth + RBAC; i18n VI/EN (ARB); sinh client Dart từ OpenAPI.
-- [ ] **Spike OpenClaw**: dựng 1 agent + 1 skill gọi tool HTTP; xác nhận cách khai báo skill, memory, streaming.
-- [ ] Provider interface + mock (LLM/Weather/Routing).
+- [x] **Gemini CLI** gọi công cụ chỉ đọc và giữ ngữ cảnh trong phiên terminal.
+- [ ] Mock cho Gemini, thời tiết và routing.
 - [ ] **Seed dữ liệu** ~100 POI, tags, ~15 sự kiện, ~30 tài liệu văn hóa (việc tốn thời gian nhất — bắt đầu sớm, chia nhau).
 
 ### Sprint 1 — Lõi AI (≈ 5–6 ngày)
@@ -90,7 +90,7 @@ Hoa hồng đặt vé/tour (F14) · Gói quảng bá có nhãn (F18) · Gói Pre
 ## 7. Rủi ro & phương án dự phòng
 | Rủi ro | Dự phòng |
 |--------|----------|
-| OpenClaw khó/không như kỳ vọng | Spike Sprint 0; giữ lõi là skill/tool độc lập runtime, agent mỏng bọc ngoài → đổi runtime không viết lại logic |
+| Gemini API quá tải hoặc gặp giới hạn | Dùng model Gemini khả dụng và giữ dữ liệu mô phỏng cho demo |
 | Thiếu dữ liệu POI chất lượng | Chia nhau seed sớm; dùng nguồn mở (OSM) + bổ sung tay; ưu tiên chất lượng ~100 điểm hơn số lượng |
 | Chi phí/độ trễ LLM | Model nhỏ cho parse; cache; DEMO_MODE với kết quả ghi sẵn |
 | API ngoài lỗi lúc demo | Mock/cached provider, video dự phòng |
@@ -98,8 +98,8 @@ Hoa hồng đặt vé/tour (F14) · Gói quảng bá có nhãn (F18) · Gói Pre
 
 ## 8. Câu hỏi mở cần chốt
 1. "30%" được BTC định nghĩa/đo thế nào; có giới hạn công nghệ/nguồn dữ liệu?
-2. API OpenClaw cụ thể (khai báo skill, memory, hosting) — chạy cục bộ hay dịch vụ?
-3. LLM nào được phép/có ngân sách (Claude/Gemini/open-source)?
+2. Lưu phiên hội thoại và truyền tiến độ ra Flutter qua FastAPI thế nào?
+3. Ngân sách và hạn mức Gemini API cho demo là bao nhiêu?
 4. Phạm vi địa lý demo: chỉ Đà Nẵng hay gồm Hội An/Huế?
 5. Đặt vé: thanh toán giả lập là đủ cho cuộc thi?
 6. Nguồn dữ liệu sự kiện chính thức (sở Du lịch/UBND) có thể dùng không?

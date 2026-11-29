@@ -1,7 +1,6 @@
 ---
 name: travel-qa
 description: Trả lời câu hỏi của du khách về Đà Nẵng (địa điểm, ăn uống, giờ mở cửa, giá, sự kiện, văn hoá, ứng xử, di chuyển) dựa trên dữ liệu DB, có trích nguồn. Dùng cho chatbot hỏi–đáp thông thường, không phải lập lịch nhiều ngày.
-metadata: { "openclaw": { "emoji": "💬" } }
 ---
 
 # Hỏi đáp du lịch (travel-qa)
