@@ -1,7 +1,9 @@
-from datetime import date
-from typing import Annotated
+from datetime import date, datetime, timedelta, timezone
+from typing import Annotated, Literal
+import json
 
 from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -148,3 +150,122 @@ def events(start: date, end: date):
     if "error" in result:
         raise AppError("events_unavailable", "Events are unavailable", 503)
     return result["rows"]
+
+
+@router.get("/pois/{slug}/events")
+def poi_events(slug: str, db: Db, lang: str = "vi"):
+    from dateutil.rrule import rrulestr
+    tz = timezone(timedelta(hours=7))
+    now = datetime.now(tz)
+    d0 = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    d1 = d0 + timedelta(days=31)
+    rows = db.execute(
+        text("""
+            SELECT e.id, e.title_i18n, e.description_i18n, e.category, e.start_at, e.end_at, e.rrule,
+                   to_char(e.time_of_day_start,'HH24:MI') AS time_start,
+                   to_char(e.time_of_day_end,'HH24:MI') AS time_end
+            FROM events e
+            JOIN pois p ON p.id=e.poi_id
+            WHERE (p.slug=:s OR CAST(p.id AS text)=:s) AND p.deleted_at IS NULL AND e.status='published'
+            ORDER BY e.start_at
+        """),
+        {"s": slug},
+    ).mappings().all()
+
+    out = []
+    for e in rows:
+        start = e["start_at"].astimezone(tz)
+        end = e["end_at"].astimezone(tz) if e["end_at"] else None
+        dur = (end - start) if end else timedelta(0)
+        if e["rrule"]:
+            try:
+                occ = rrulestr(e["rrule"], dtstart=start).between(d0 - dur, d1, inc=True)
+            except Exception:
+                occ = []
+        else:
+            occ = [start] if (start < d1 and (end or start) >= d0) else []
+        t_i18n = e["title_i18n"] or {}
+        d_i18n = e["description_i18n"] or {}
+        out.append({
+            "id": str(e["id"]),
+            "title": t_i18n.get(lang) or t_i18n.get("vi") or t_i18n.get("en") or "",
+            "description": d_i18n.get(lang) or d_i18n.get("vi") or d_i18n.get("en") or "",
+            "category": e["category"],
+            "rrule": e["rrule"],
+            "start_at": start.isoformat(),
+            "end_at": end.isoformat() if end else None,
+            "from": e["time_start"],
+            "to": e["time_end"],
+            "upcoming_dates": sorted({o.date().isoformat() for o in occ[:10]}),
+        })
+    return out
+
+
+class FeedEventIn(BaseModel):
+    poi_id: str = Field(min_length=1, max_length=120)
+    type: Literal["impression", "view", "save", "add_to_itinerary", "skip", "share"]
+    ctx: dict = Field(default_factory=dict)
+
+
+class PoiReportIn(BaseModel):
+    reason: str = Field(min_length=5, max_length=1000)
+
+
+@router.post("/feed/events", status_code=204)
+def record_feed_event(body: FeedEventIn, db: Db, user: Account):
+    poi_id = db.execute(
+        text("SELECT id FROM pois WHERE deleted_at IS NULL AND (CAST(id AS text)=:k OR slug=:k)"),
+        {"k": body.poi_id},
+    ).scalar()
+    if poi_id is None:
+        return
+    db.execute(
+        text("INSERT INTO feed_events(user_id, poi_id, type, ctx) VALUES (:u, :p, :t, CAST(:c AS jsonb))"),
+        {"u": user.id, "p": poi_id, "t": body.type, "c": json.dumps(body.ctx)},
+    )
+    col = {"impression": "impressions", "view": "views", "save": "saves", "add_to_itinerary": "adds"}.get(body.type)
+    if col:
+        db.execute(
+            text(f"""
+                INSERT INTO poi_stats_daily(poi_id, date, {col})
+                VALUES (:p, CURRENT_DATE, 1)
+                ON CONFLICT (poi_id, date) DO UPDATE SET {col} = poi_stats_daily.{col} + 1
+            """),
+            {"p": poi_id},
+        )
+    db.commit()
+
+
+@router.post("/pois/{slug}/reports", status_code=201)
+def report_poi(slug: str, body: PoiReportIn, db: Db, user: Account):
+    poi_id = db.execute(
+        text("SELECT id FROM pois WHERE deleted_at IS NULL AND (CAST(id AS text)=:k OR slug=:k)"),
+        {"k": slug},
+    ).scalar()
+    if poi_id is None:
+        raise AppError("poi_not_found", "Place not found", 404)
+    rid = db.execute(
+        text("INSERT INTO poi_reports(poi_id, user_id, reason) VALUES (:p, :u, :r) RETURNING id"),
+        {"p": poi_id, "u": user.id, "r": body.reason.strip()},
+    ).scalar()
+    db.commit()
+    return {"id": str(rid), "status": "open"}
+
+
+@router.get("/articles")
+def list_articles(db: Db, lang: str = "vi"):
+    rows = db.execute(
+        text("""
+            SELECT a.id, a.kind, a.slug, a.created_at,
+                   COALESCE(t.title, tv.title) AS title,
+                   COALESCE(t.body, tv.body) AS body,
+                   COALESCE(t.cover_key, tv.cover_key) AS cover_url
+            FROM articles a
+            LEFT JOIN article_translations t ON t.article_id=a.id AND t.lang=:l
+            LEFT JOIN article_translations tv ON tv.article_id=a.id AND tv.lang='vi'
+            WHERE a.status='published'
+            ORDER BY a.created_at DESC LIMIT 20
+        """),
+        {"l": lang},
+    ).mappings()
+    return [{**dict(r), "id": str(r["id"]), "created_at": r["created_at"].isoformat()} for r in rows]

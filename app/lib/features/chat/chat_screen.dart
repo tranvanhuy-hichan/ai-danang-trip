@@ -42,6 +42,7 @@ class _Msg {
 class _ChatScreenState extends ConsumerState<ChatScreen> {
   static const _messageLimit = 4000;
   final _history = <Map<String, String>>[];
+  String? _sessionId;
   CancelToken? _request;
   final _input = TextEditingController();
   final _scroll = ScrollController();
@@ -83,11 +84,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     try {
       final result = await ref.read(dioProvider).post<Map<String, dynamic>>(
         '/chat',
-        data: {'message': text, 'history': _history},
+        data: {'message': text, 'history': _history, if (_sessionId != null) 'session_id': _sessionId},
         options: Options(receiveTimeout: const Duration(seconds: 115)),
         cancelToken: token,
       );
       if (!mounted) return;
+      _sessionId = result.data?['session_id'] as String? ?? _sessionId;
       final answer = result.data?['answer'];
       if (answer is! String || answer.trim().isEmpty) {
         _showError(text, const LText('Gemini returned an empty answer.', 'Gemini trả lời rỗng.'));
@@ -116,6 +118,43 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     _toBottom();
   }
 
+  Future<void> _openHistory() async {
+    try {
+      final r = await ref.read(dioProvider).get<List<dynamic>>('/chat/sessions');
+      final sessions = (r.data ?? []).cast<Map<String, dynamic>>();
+      if (!mounted) return;
+      final picked = await showModalBottomSheet<String>(
+        context: context,
+        builder: (c) => ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.all(16),
+          children: [
+            Text(c.t(const LText('Past conversations', 'Hội thoại trước đây')), style: Theme.of(c).textTheme.titleMedium),
+            const SizedBox(height: 8),
+            for (final s in sessions)
+              ListTile(
+                title: Text(s['summary'] as String? ?? 'Chat', maxLines: 1, overflow: TextOverflow.ellipsis),
+                subtitle: Text('${s['created_at']}'.substring(0, 16)),
+                onTap: () => Navigator.pop(c, s['id'] as String),
+              ),
+          ],
+        ),
+      );
+      if (picked == null) return;
+      final msgsR = await ref.read(dioProvider).get<List<dynamic>>('/chat/sessions/$picked/messages');
+      if (!mounted) return;
+      setState(() {
+        _sessionId = picked;
+        _messages.clear();
+        _history.clear();
+        for (final m in (msgsR.data ?? []).cast<Map<String, dynamic>>()) {
+          final isUser = m['role'] == 'user';
+          _messages.add(isUser ? _Msg.user(m['content'] as String) : _Msg.live(m['content'] as String));
+        }
+      });
+    } catch (_) {}
+  }
+
   void _showError(String question, LText error) {
     setState(() {
       _messages.removeLast();
@@ -131,6 +170,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        actions: [
+          if (!ref.watch(demoChatProvider))
+            IconButton(
+              icon: const Icon(Icons.history_rounded),
+              tooltip: context.t(const LText('Chat history', 'Lịch sử chat')),
+              onPressed: _openHistory,
+            ),
+        ],
         leading: IconButton(onPressed: () => context.canPop() ? context.pop() : context.go('/home'), icon: const Icon(Icons.arrow_back_rounded)),
         title: Row(children: [
           const CircleAvatar(radius: 17, backgroundColor: AppColors.accentSoft, child: Icon(Icons.support_agent_rounded, color: AppColors.accent, size: 20)),

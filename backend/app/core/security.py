@@ -47,3 +47,17 @@ def new_refresh_token() -> tuple[str, str]:
 
 def hash_refresh_token(raw: str) -> str:
     return hashlib.sha256(raw.encode()).hexdigest()
+
+
+def create_action_token(user_id: str, purpose: str, ttl_minutes: int = 30) -> str:
+    s = get_settings()
+    now = datetime.now(timezone.utc)
+    exp = now + timedelta(minutes=ttl_minutes)
+    return jwt.encode({"sub": user_id, "typ": purpose, "iat": now, "exp": exp}, s.jwt_secret, algorithm="HS256")
+
+
+def decode_action_token(token: str, purpose: str) -> dict:
+    payload = jwt.decode(token, get_settings().jwt_secret, algorithms=["HS256"], options={"require": ["exp", "sub"]})
+    if payload.get("typ") != purpose:
+        raise jwt.InvalidTokenError("wrong token type")
+    return payload

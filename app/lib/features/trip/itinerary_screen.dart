@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/api/api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/poi_utils.dart';
 import '../../data/pois.dart';
@@ -66,6 +67,7 @@ class _ItineraryScreenState extends ConsumerState<ItineraryScreen> {
           leading: Padding(padding: const EdgeInsets.only(left: 12, top: 4, bottom: 4), child: PhotoIconButton(icon: Icons.arrow_back_rounded, onPressed: () => context.pop())),
           actions: [
             if (notifier.canUndo(trip.id)) Padding(padding: const EdgeInsets.only(right: 8, top: 4, bottom: 4), child: PhotoIconButton(icon: Icons.undo_rounded, tooltip: context.t(const LText('Undo', 'Hoàn tác')), onPressed: () => notifier.undo(trip.id))),
+            Padding(padding: const EdgeInsets.only(right: 8, top: 4, bottom: 4), child: PhotoIconButton(icon: Icons.group_outlined, tooltip: context.t(const LText('Group members', 'Thành viên nhóm')), onPressed: () => _showMembersSheet(context, ref, trip.id))),
             Padding(padding: const EdgeInsets.only(right: 8, top: 4, bottom: 4), child: PhotoIconButton(icon: Icons.map_rounded, tooltip: context.t(const LText('Map', 'Bản đồ')), onPressed: () => context.push('/trip/${trip.id}/map?day=$dayIndex'))),
             Padding(
               padding: const EdgeInsets.only(right: 12, top: 4, bottom: 4),
@@ -536,6 +538,70 @@ class _EditRow extends StatelessWidget {
   }
 }
 
+Future<void> _showMembersSheet(BuildContext context, WidgetRef ref, String tripId) async {
+  final dio = ref.read(dioProvider);
+  var members = <Map<String, dynamic>>[];
+  try {
+    members = ((await dio.get<List<dynamic>>('/trips/$tripId/members')).data ?? []).cast<Map<String, dynamic>>();
+  } catch (_) {}
+  if (!context.mounted) return;
+  final nameCtrl = TextEditingController();
+  final emailCtrl = TextEditingController();
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (c) => StatefulBuilder(
+      builder: (c, setSt) => Padding(
+        padding: EdgeInsets.fromLTRB(20, 4, 20, 20 + MediaQuery.viewInsetsOf(c).bottom),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(c.t(const LText('Group members', 'Thành viên chuyến đi')), style: Theme.of(c).textTheme.titleLarge),
+          const SizedBox(height: 10),
+          for (final m in members)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: CircleAvatar(backgroundColor: AppColors.accentSoft, child: Text('${m['name']}'.characters.first.toUpperCase(), style: const TextStyle(color: AppColors.accent, fontWeight: FontWeight.w700))),
+              title: Text('${m['name']}', style: const TextStyle(fontWeight: FontWeight.w600)),
+              subtitle: Text('${m['email'] ?? m['role']}'),
+              trailing: m['role'] == 'owner'
+                  ? null
+                  : IconButton(
+                      icon: const Icon(Icons.close_rounded, color: AppColors.danger),
+                      onPressed: () async {
+                        await dio.delete<void>('/trips/$tripId/members/${m['id']}');
+                        members = ((await dio.get<List<dynamic>>('/trips/$tripId/members')).data ?? []).cast<Map<String, dynamic>>();
+                        setSt(() {});
+                      },
+                    ),
+            ),
+          const Divider(),
+          TextField(controller: emailCtrl, keyboardType: TextInputType.emailAddress, decoration: InputDecoration(labelText: c.t(const LText('Invite by email (optional)', 'Mời theo email (tuỳ chọn)')))),
+          const SizedBox(height: 8),
+          Row(children: [
+            Expanded(child: TextField(controller: nameCtrl, decoration: InputDecoration(labelText: c.t(const LText('Member name', 'Tên thành viên'))))),
+            const SizedBox(width: 8),
+            FilledButton(
+              style: FilledButton.styleFrom(minimumSize: const Size(64, 50)),
+              onPressed: () async {
+                if (nameCtrl.text.trim().isEmpty && emailCtrl.text.trim().isEmpty) return;
+                await dio.post<void>('/trips/$tripId/members', data: {
+                  if (nameCtrl.text.trim().isNotEmpty) 'name': nameCtrl.text.trim(),
+                  if (emailCtrl.text.trim().isNotEmpty) 'email': emailCtrl.text.trim(),
+                });
+                nameCtrl.clear();
+                emailCtrl.clear();
+                members = ((await dio.get<List<dynamic>>('/trips/$tripId/members')).data ?? []).cast<Map<String, dynamic>>();
+                setSt(() {});
+              },
+              child: Text(c.t(const LText('Add', 'Thêm'))),
+            ),
+          ]),
+        ]),
+      ),
+    ),
+  );
+}
+
 // =============================================================================
 // "Nhờ AI sửa": nhập lệnh tự nhiên → 2–3 phương án thay thế kèm chênh lệch
 // =============================================================================
@@ -649,4 +715,68 @@ class _AskAiSheetState extends ConsumerState<_AskAiSheet> {
       ),
     );
   }
+}
+
+Future<void> _showMembersSheet(BuildContext context, WidgetRef ref, String tripId) async {
+  final dio = ref.read(dioProvider);
+  var members = <Map<String, dynamic>>[];
+  try {
+    members = ((await dio.get<List<dynamic>>('/trips/$tripId/members')).data ?? []).cast<Map<String, dynamic>>();
+  } catch (_) {}
+  if (!context.mounted) return;
+  final nameCtrl = TextEditingController();
+  final emailCtrl = TextEditingController();
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (c) => StatefulBuilder(
+      builder: (c, setSt) => Padding(
+        padding: EdgeInsets.fromLTRB(20, 4, 20, 20 + MediaQuery.viewInsetsOf(c).bottom),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(c.t(const LText('Group members', 'Thành viên chuyến đi')), style: Theme.of(c).textTheme.titleLarge),
+          const SizedBox(height: 10),
+          for (final m in members)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: CircleAvatar(backgroundColor: AppColors.accentSoft, child: Text('${m['name']}'.characters.first.toUpperCase(), style: const TextStyle(color: AppColors.accent, fontWeight: FontWeight.w700))),
+              title: Text('${m['name']}', style: const TextStyle(fontWeight: FontWeight.w600)),
+              subtitle: Text('${m['email'] ?? m['role']}'),
+              trailing: m['role'] == 'owner'
+                  ? null
+                  : IconButton(
+                      icon: const Icon(Icons.close_rounded, color: AppColors.danger),
+                      onPressed: () async {
+                        await dio.delete<void>('/trips/$tripId/members/${m['id']}');
+                        members = ((await dio.get<List<dynamic>>('/trips/$tripId/members')).data ?? []).cast<Map<String, dynamic>>();
+                        setSt(() {});
+                      },
+                    ),
+            ),
+          const Divider(),
+          TextField(controller: emailCtrl, keyboardType: TextInputType.emailAddress, decoration: InputDecoration(labelText: c.t(const LText('Invite by email (optional)', 'Mời theo email (tuỳ chọn)')))),
+          const SizedBox(height: 8),
+          Row(children: [
+            Expanded(child: TextField(controller: nameCtrl, decoration: InputDecoration(labelText: c.t(const LText('Member name', 'Tên thành viên'))))),
+            const SizedBox(width: 8),
+            FilledButton(
+              style: FilledButton.styleFrom(minimumSize: const Size(64, 50)),
+              onPressed: () async {
+                if (nameCtrl.text.trim().isEmpty && emailCtrl.text.trim().isEmpty) return;
+                await dio.post<void>('/trips/$tripId/members', data: {
+                  if (nameCtrl.text.trim().isNotEmpty) 'name': nameCtrl.text.trim(),
+                  if (emailCtrl.text.trim().isNotEmpty) 'email': emailCtrl.text.trim(),
+                });
+                nameCtrl.clear();
+                emailCtrl.clear();
+                members = ((await dio.get<List<dynamic>>('/trips/$tripId/members')).data ?? []).cast<Map<String, dynamic>>();
+                setSt(() {});
+              },
+              child: Text(c.t(const LText('Add', 'Thêm'))),
+            ),
+          ]),
+        ]),
+      ),
+    ),
+  );
 }

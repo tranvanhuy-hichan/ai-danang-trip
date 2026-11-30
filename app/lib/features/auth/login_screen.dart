@@ -118,6 +118,59 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         await ref.read(authProvider.notifier).signInWithGoogle(token, role: _mode == _Mode.signUp ? _role.name : 'tourist');
       });
 
+  Future<void> _showForgotPassword() async {
+    final emailCtrl = TextEditingController(text: _email.text.trim());
+    final tokenCtrl = TextEditingController();
+    final passCtrl = TextEditingController();
+    var step = 0;
+    String? msg;
+    await showDialog<void>(
+      context: context,
+      builder: (c) => StatefulBuilder(
+        builder: (c, setSt) => AlertDialog(
+          title: Text(c.t(const LText('Reset password', 'Đặt lại mật khẩu'))),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            if (step == 0)
+              TextField(controller: emailCtrl, keyboardType: TextInputType.emailAddress, decoration: InputDecoration(labelText: c.t(const LText('Email', 'Email'))))
+            else ...[
+              TextField(controller: tokenCtrl, decoration: InputDecoration(labelText: c.t(const LText('Reset token', 'Mã đặt lại')))),
+              const SizedBox(height: 8),
+              TextField(controller: passCtrl, obscureText: true, decoration: InputDecoration(labelText: c.t(const LText('New password (min 8 chars)', 'Mật khẩu mới (≥ 8 ký tự)')))),
+            ],
+            if (msg != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(msg!, style: const TextStyle(color: AppColors.accent, fontSize: 12.5))),
+          ]),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c), child: Text(c.t(const LText('Cancel', 'Huỷ')))),
+            FilledButton(
+              onPressed: () async {
+                final api = ref.read(authApiProvider);
+                try {
+                  if (step == 0) {
+                    final devToken = await api.forgotPassword(emailCtrl.text.trim());
+                    if (devToken != null) tokenCtrl.text = devToken;
+                    setSt(() {
+                      step = 1;
+                      msg = devToken != null
+                          ? c.t(const LText('Dev reset token prefilled.', 'Đã điền sẵn mã đặt lại (dev).'))
+                          : c.t(const LText('Check your email for the reset token.', 'Kiểm tra email để lấy mã đặt lại.'));
+                    });
+                  } else {
+                    await api.resetPassword(token: tokenCtrl.text.trim(), newPassword: passCtrl.text);
+                    if (c.mounted) Navigator.pop(c);
+                    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.t(const LText('Password updated. Please log in.', 'Đã đổi mật khẩu. Hãy đăng nhập lại.')))));
+                  }
+                } catch (_) {
+                  setSt(() => msg = c.t(const LText('Could not complete request.', 'Không thể thực hiện yêu cầu.')));
+                }
+              },
+              child: Text(c.t(step == 0 ? const LText('Send', 'Gửi mã') : const LText('Confirm', 'Xác nhận'))),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -208,6 +261,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     ),
                     onSubmitted: (_) => _busy ? null : _submit(),
                   ),
+                  if (!signUp)
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: _busy ? null : _showForgotPassword,
+                        child: Text(context.t(const LText('Forgot password?', 'Quên mật khẩu?'))),
+                      ),
+                    ),
                   const SizedBox(height: 14),
                   if (_error != null) ...[
                     _ErrorBanner(text: _errorText(l10n, _error!)),

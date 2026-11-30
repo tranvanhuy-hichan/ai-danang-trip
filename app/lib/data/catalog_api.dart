@@ -105,7 +105,32 @@ class CatalogApi {
     registerCatalogPoi(poi);
     return poi;
   }
+
+  Future<void> recordFeedEvent(String poiId, String type, {Map<String, dynamic> ctx = const {}}) async {
+    try {
+      await _dio.post<void>('/feed/events', data: {'poi_id': poiId, 'type': type, 'ctx': ctx});
+    } catch (_) {}
+  }
+
+  Future<void> reportPoi(String slug, String reason) async {
+    await _dio.post<void>('/pois/$slug/reports', data: {'reason': reason});
+  }
+
+  Future<List<Map<String, dynamic>>> poiEvents(String slug, {String lang = 'vi'}) async {
+    final r = await _dio.get<List<dynamic>>('/pois/$slug/events', queryParameters: {'lang': lang});
+    return (r.data ?? []).cast<Map<String, dynamic>>();
+  }
 }
+
+final poiEventsProvider = FutureProvider.autoDispose.family<List<Map<String, dynamic>>, String>(
+  (ref, slug) => ref.watch(liveCatalogProvider) ? ref.watch(catalogApiProvider).poiEvents(slug) : Future.value(const []),
+);
+
+final catalogArticlesProvider = FutureProvider<List<Map<String, dynamic>>>((ref) async {
+  if (!ref.watch(liveCatalogProvider)) return const [];
+  final r = await ref.watch(dioProvider).get<List<dynamic>>('/articles');
+  return (r.data ?? []).cast<Map<String, dynamic>>();
+});
 
 final catalogDetailProvider = FutureProvider.autoDispose.family<Poi, String>(
   (ref, id) => ref.watch(catalogApiProvider).detail(id),

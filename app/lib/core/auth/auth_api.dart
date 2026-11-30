@@ -56,6 +56,8 @@ abstract class AuthApi {
   Future<AuthSession> guest({required String language});
   Future<AuthSession> google({required String idToken, required String role, required String language});
   Future<void> logout(String refreshToken);
+  Future<String?> forgotPassword(String email);
+  Future<void> resetPassword({required String token, required String newPassword});
 }
 
 class HttpAuthApi implements AuthApi {
@@ -111,6 +113,25 @@ class HttpAuthApi implements AuthApi {
       await _dio.post<void>('/auth/logout', data: {'refresh_token': refreshToken});
     } on DioException {
       // Đăng xuất phía máy chủ là "cố gắng hết sức"; phiên cục bộ vẫn bị xoá dù mất mạng.
+    }
+  }
+
+  @override
+  Future<String?> forgotPassword(String email) async {
+    try {
+      final r = await _dio.post<Map<String, dynamic>>('/auth/forgot-password', data: {'email': email});
+      return r.data?['dev_token'] as String?;
+    } on DioException catch (e) {
+      throw _toAuthException(e);
+    }
+  }
+
+  @override
+  Future<void> resetPassword({required String token, required String newPassword}) async {
+    try {
+      await _dio.post<void>('/auth/reset-password', data: {'token': token, 'new_password': newPassword});
+    } on DioException catch (e) {
+      throw _toAuthException(e);
     }
   }
 }

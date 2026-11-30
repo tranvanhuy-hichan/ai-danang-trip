@@ -56,11 +56,22 @@ class PoiDetailScreen extends ConsumerWidget {
           leading: Padding(padding: const EdgeInsets.only(left: 12, top: 4, bottom: 4), child: PhotoIconButton(icon: Icons.arrow_back_rounded, onPressed: () => context.pop())),
           actions: [
             Padding(
+              padding: const EdgeInsets.only(right: 4, top: 4, bottom: 4),
+              child: PhotoIconButton(
+                icon: Icons.flag_outlined,
+                tooltip: context.t(const LText('Report wrong info', 'Báo sai thông tin')),
+                onPressed: () => _showReportDialog(context, ref, poi.id),
+              ),
+            ),
+            Padding(
               padding: const EdgeInsets.only(right: 12, top: 4, bottom: 4),
               child: PhotoIconButton(
                 icon: saved ? Icons.favorite_rounded : Icons.favorite_border_rounded,
                 tooltip: l10n.saved,
-                onPressed: () => ref.read(savedProvider.notifier).toggle(poi.id),
+                onPressed: () {
+                  ref.read(savedProvider.notifier).toggle(poi.id);
+                  if (!saved && live) ref.read(catalogApiProvider).recordFeedEvent(poi.id, 'save');
+                },
               ),
             ),
           ],
@@ -170,6 +181,51 @@ class PoiDetailScreen extends ConsumerWidget {
                 const SizedBox(height: 12),
                 Reveal(index: 5, child: _CultureCard(poi: poi)),
               ],
+
+              Builder(builder: (context) {
+                final evs = ref.watch(poiEventsProvider(poi.id)).value ?? const [];
+                if (evs.isEmpty) return const SizedBox.shrink();
+                String freqLabel(String? rrule, String startAt) {
+                  if (rrule == null || rrule.isEmpty) return startAt.substring(0, 10);
+                  if (rrule.contains('FREQ=DAILY')) return context.t(const LText('Daily', 'Hằng ngày'));
+                  if (rrule.contains('FREQ=WEEKLY')) return '${context.t(const LText('Weekly', 'Hằng tuần'))} (${rrule.split('BYDAY=').last})';
+                  if (rrule.contains('FREQ=MONTHLY')) return '${context.t(const LText('Monthly', 'Hằng tháng'))} (${rrule.split('BYMONTHDAY=').last})';
+                  return rrule;
+                }
+                return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const SizedBox(height: 26),
+                  _SectionTitle(context.t(const LText('Special events here', 'Sự kiện đặc biệt tại đây'))),
+                  const SizedBox(height: 10),
+                  for (final e in evs)
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(color: AppColors.sunSoft, borderRadius: BorderRadius.circular(AppRadius.medium)),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Row(children: [
+                          const Icon(Icons.celebration_rounded, color: AppColors.sun, size: 18),
+                          const SizedBox(width: 8),
+                          Expanded(child: Text('${e['title'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15))),
+                        ]),
+                        const SizedBox(height: 4),
+                        Text(
+                          '${freqLabel(e['rrule'] as String?, '${e['start_at']}')} · ${e['from'] ?? ''}–${e['to'] ?? ''}',
+                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.ink),
+                        ),
+                        if ((e['description'] as String? ?? '').isNotEmpty)
+                          Padding(padding: const EdgeInsets.only(top: 4), child: Text('${e['description']}', style: const TextStyle(fontSize: 13, color: AppColors.muted))),
+                        if ((e['upcoming_dates'] as List?)?.isNotEmpty == true)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: Text(
+                              '${context.t(const LText('Next dates', 'Ngày sắp tới'))}: ${(e['upcoming_dates'] as List).take(3).join(', ')}',
+                              style: const TextStyle(fontSize: 12, color: AppColors.accent, fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                      ]),
+                    ),
+                ]);
+              }),
 
               const SizedBox(height: 26),
               Reveal(index: 6, child: _SectionTitle(context.t(const LText('Location', 'Vị trí')))),
@@ -369,5 +425,32 @@ class _CultureCardState extends State<_CultureCard> with SingleTickerProviderSta
         Text(context.t(const LText('Audio is a simulation in this demo.', 'Âm thanh chỉ là mô phỏng trong bản demo.')), style: const TextStyle(color: AppColors.muted, fontSize: 11.5)),
       ]),
     );
+  }
+}
+
+Future<void> _showReportDialog(BuildContext context, WidgetRef ref, String slug) async {
+  final ctrl = TextEditingController();
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (c) => AlertDialog(
+      title: Text(c.t(const LText('Report inaccurate info', 'Báo sai thông tin'))),
+      content: TextField(
+        controller: ctrl,
+        maxLines: 3,
+        decoration: InputDecoration(hintText: c.t(const LText('Closed, wrong price, wrong address...', 'Đóng cửa, sai giá, sai địa chỉ...'))),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(c, false), child: Text(c.t(const LText('Cancel', 'Huỷ')))),
+        FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(c.t(const LText('Submit', 'Gửi')))),
+      ],
+    ),
+  );
+  if (ok == true && ctrl.text.trim().length >= 5) {
+    try {
+      await ref.read(catalogApiProvider).reportPoi(slug, ctrl.text.trim());
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.t(const LText('Thank you! Admin will review your report.', 'Cảm ơn bạn! Quản trị viên sẽ kiểm tra.')))));
+      }
+    } catch (_) {}
   }
 }

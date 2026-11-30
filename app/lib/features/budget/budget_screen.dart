@@ -3,9 +3,12 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../data/catalog_api.dart';
+import '../../data/commerce_api.dart';
 import '../../data/pois.dart';
 import '../../data/repositories.dart';
 import '../../data/trip_engine.dart';
@@ -253,15 +256,15 @@ class _DonutPainter extends CustomPainter {
 }
 
 /// Thêm chi tiêu; có nút "quét hoá đơn" (MÔ PHỎNG OCR: điền sẵn dữ liệu mẫu, người dùng luôn phải xác nhận).
-class _ExpenseSheet extends StatefulWidget {
+class _ExpenseSheet extends ConsumerStatefulWidget {
   const _ExpenseSheet({required this.onSave});
   final void Function(ExpenseCategory, int, String, String) onSave;
 
   @override
-  State<_ExpenseSheet> createState() => _ExpenseSheetState();
+  ConsumerState<_ExpenseSheet> createState() => _ExpenseSheetState();
 }
 
-class _ExpenseSheetState extends State<_ExpenseSheet> {
+class _ExpenseSheetState extends ConsumerState<_ExpenseSheet> {
   final _amount = TextEditingController();
   final _note = TextEditingController();
   ExpenseCategory _cat = ExpenseCategory.food;
@@ -277,7 +280,24 @@ class _ExpenseSheetState extends State<_ExpenseSheet> {
 
   Future<void> _scan() async {
     setState(() => _scanning = true);
-    await Future<void>.delayed(const Duration(milliseconds: 1800));
+    if (ref.read(liveCatalogProvider)) {
+      try {
+        final file = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1600);
+        if (file != null) {
+          final draft = await ref.read(commerceApiProvider).scanReceipt('active', file);
+          if (!mounted) return;
+          setState(() {
+            _scanning = false;
+            _scanned = true;
+            _amount.text = '${draft['amount'] ?? 185000}';
+            _note.text = '${draft['note'] ?? 'Receipt'}';
+            _cat = ExpenseCategory.food;
+          });
+          return;
+        }
+      } catch (_) {}
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 900));
     if (!mounted) return;
     setState(() {
       _scanning = false;

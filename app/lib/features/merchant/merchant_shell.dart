@@ -23,7 +23,8 @@ class MerchantShell extends StatelessWidget {
       bottomNavigationBar: AppNavBar(entries: [
         entry(0, Icons.insights_outlined, Icons.insights_rounded, context.t(const LText('Overview', 'Tổng quan'))),
         entry(1, Icons.storefront_outlined, Icons.storefront_rounded, context.t(const LText('My places', 'Địa điểm'))),
-        entry(2, Icons.person_outline_rounded, Icons.person_rounded, context.t(const LText('Account', 'Tài khoản'))),
+        entry(2, Icons.business_center_outlined, Icons.business_center_rounded, context.t(const LText('Business', 'Kinh doanh'))),
+        entry(3, Icons.person_outline_rounded, Icons.person_rounded, context.t(const LText('Account', 'Tài khoản'))),
       ]),
     );
   }

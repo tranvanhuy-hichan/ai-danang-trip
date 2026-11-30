@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../api/api_client.dart';
+import '../auth/auth_controller.dart';
+
 /// Một ngôn ngữ được hỗ trợ. [apiCode] là mã dùng với backend (bảng `languages`).
 class AppLanguage {
   const AppLanguage(this.locale, this.apiCode, this.nativeName);
@@ -47,6 +50,12 @@ class LocaleController extends Notifier<Locale?> {
   Future<void> setLocale(Locale locale) async {
     state = locale;
     await ref.read(sharedPrefsProvider).setString(_prefKey, locale.languageCode);
+    final auth = ref.read(authProvider);
+    if (auth.user != null) {
+      try {
+        await ref.read(dioProvider).patch<void>('/me', data: {'language': languageOf(locale).apiCode});
+      } catch (_) {}
+    }
   }
 }
 

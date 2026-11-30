@@ -21,8 +21,8 @@ class AuthState {
   String? get email => user?.email;
   String? get displayName => user?.displayName;
   bool get isAdmin => user?.role == 'admin';
-  /// Dùng cổng đối tác (/m/*): merchant quản lý địa điểm của mình, admin quản lý và duyệt tất cả.
-  bool get isMerchant => user?.role == 'merchant' || isAdmin;
+  /// Cổng đối tác (/m/*) chỉ dành cho merchant; admin dùng cổng riêng (/admin/*).
+  bool get isMerchant => user?.role == 'merchant';
 }
 
 class AuthController extends Notifier<AuthState> {
@@ -94,6 +94,12 @@ class AuthController extends Notifier<AuthState> {
 
   Future<void> signInWithGoogle(String idToken, {String role = 'tourist'}) async =>
       _apply(await _api.google(idToken: idToken, role: role, language: _language));
+
+  Future<void> applySession(AuthSession s) => _apply(s);
+
+  void updateUser(AuthUser user) {
+    state = AuthState(user.isGuest ? AuthStatus.guest : AuthStatus.signedIn, user: user);
+  }
 
   /// Chế độ khách. Mất mạng vẫn vào được (khách cục bộ, chưa có phiên máy chủ) để app dùng thử offline.
   Future<void> continueAsGuest() async {

@@ -1,13 +1,18 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/api/api_client.dart';
 import '../core/auth/auth_controller.dart';
+import '../core/l10n/locale_controller.dart';
 import '../shared/models/itinerary.dart';
 import '../shared/models/poi.dart';
 import '../shared/models/trip_request.dart';
 import '../shared/models/wallet.dart';
 import 'catalog_api.dart';
+import 'commerce_api.dart';
 import 'merchant_store.dart';
+import 'planner_api.dart';
 import 'pois.dart';
 import 'trip_engine.dart';
 import 'trip_sync.dart';
@@ -41,19 +46,24 @@ class MockTripRepository implements TripRepository {
 }
 
 class CatalogTripRepository implements TripRepository {
-  CatalogTripRepository(this._api);
+  CatalogTripRepository(this._api, this._planner);
   final CatalogApi _api;
+  final PlannerApi _planner;
 
   @override
   Future<Itinerary> generate(TripRequest request) async {
-    final catalog = await _api.list('/pois');
-    return generateItinerary(request,
-        id: DateTime.now().microsecondsSinceEpoch.toString(), catalog: catalog);
+    final id = DateTime.now().microsecondsSinceEpoch.toString();
+    try {
+      return await _planner.generate(id, request);
+    } catch (_) {
+      final catalog = await _api.list('/pois');
+      return generateItinerary(request, id: id, catalog: catalog);
+    }
   }
 }
 
 final tripRepositoryProvider = Provider<TripRepository>((ref) => ref.watch(liveCatalogProvider)
-    ? CatalogTripRepository(ref.watch(catalogApiProvider))
+    ? CatalogTripRepository(ref.watch(catalogApiProvider), ref.watch(plannerApiProvider))
     : MockTripRepository());
 class ApiFeedRepository implements FeedRepository {
   ApiFeedRepository(this._api);
@@ -112,22 +122,41 @@ class TripsController extends Notifier<List<Itinerary>> {
 
   Future<void> _restore(int generation) async {
     if (!ref.mounted || generation != _accountGeneration) return;
+    // Khôi phục bản cache offline trước để dùng được ngay cả khi mất mạng.
+    try {
+      final cached = ref.read(sharedPrefsProvider).getString('offline_trips_${ref.read(authProvider).user?.id}');
+      if (cached != null && state.isEmpty) {
+        final list = (jsonDecode(cached) as List).cast<Map<String, dynamic>>().map(tripFromSnapshot).toList();
+        if (ref.mounted && generation == _accountGeneration && list.isNotEmpty) state = list;
+      }
+    } catch (_) {}
     try {
       final data = await ref.read(dioProvider).get<List<dynamic>>('/trips');
       if (data.data!.isEmpty) return;
       if (!ref.mounted || generation != _accountGeneration) return;
       await ref.read(catalogApiProvider).list('/pois');
-      final stored = data.data!.cast<Map<String, dynamic>>().map(tripFromSnapshot);
+      final stored = data.data!.cast<Map<String, dynamic>>().map(tripFromSnapshot).toList();
       if (ref.mounted && generation == _accountGeneration) {
-        state = [...state, ...stored.where((trip) => !_changed.contains(trip.id))];
+        state = [...state.where((t) => _changed.contains(t.id)), ...stored.where((trip) => !_changed.contains(trip.id))];
+        _saveOfflineCache();
       }
     } catch (_) {
-      // Keep edits made in the current view if the initial request fails.
+      // Keep cached/offline edits if network is unavailable.
     }
+  }
+
+  void _saveOfflineCache() {
+    try {
+      final uid = ref.read(authProvider).user?.id;
+      if (uid == null) return;
+      final encoded = jsonEncode([for (final t in state) tripSnapshot(t)]);
+      ref.read(sharedPrefsProvider).setString('offline_trips_$uid', encoded);
+    } catch (_) {}
   }
 
   Future<void> _write(String id, {Itinerary? trip}) {
     _changed.add(id);
+    _saveOfflineCache();
     if (!_live) return Future.value();
     final generation = _accountGeneration;
     final request = _writes.then((_) async {
@@ -332,12 +361,53 @@ class Wallet {
 
 class WalletController extends Notifier<Wallet> {
   @override
-  Wallet build() => const Wallet();
+  Wallet build() {
+    final user = ref.watch(authProvider.select((a) => a.user?.id));
+    if (ref.watch(liveCatalogProvider) && user != null) {
+      Future.microtask(refresh);
+    }
+    return const Wallet();
+  }
+
+  Future<void> refresh() async {
+    try {
+      final api = ref.read(commerceApiProvider);
+      final res = await Future.wait([api.listBookings(), api.myVouchers()]);
+      if (!ref.mounted) return;
+      final tickets = [
+        for (final b in res[0])
+          if (b['status'] == 'paid' || b['status'] == 'checked_in')
+            Ticket(
+              id: b['id'] as String,
+              poiId: (b['poi_slug'] as String?) ?? ((b['price_snapshot'] as Map?)?['poi_id'] as String? ?? ''),
+              date: DateTime.tryParse(((b['price_snapshot'] as Map?)?['date'] as String?) ?? '') ?? DateTime.now(),
+              slot: ((b['price_snapshot'] as Map?)?['slot'] as String?) ?? '09:00',
+              adults: ((b['price_snapshot'] as Map?)?['adults'] as num?)?.toInt() ?? 1,
+              children: ((b['price_snapshot'] as Map?)?['children'] as num?)?.toInt() ?? 0,
+              total: (b['total'] as num?)?.toInt() ?? 0,
+              code: (b['qr_token'] as String?) ?? (b['id'] as String),
+            ),
+      ];
+      final vouchers = [
+        for (final v in res[1])
+          ClaimedVoucher(
+            id: v['id'] as String,
+            poiId: (v['poi_slug'] as String?) ?? '',
+            code: (v['qr_token'] as String?) ?? (v['code'] as String? ?? ''),
+            expires: DateTime.tryParse((v['expires_at'] as String?) ?? '') ?? DateTime.now().add(const Duration(days: 30)),
+          ),
+      ];
+      state = Wallet(tickets: tickets, vouchers: vouchers);
+    } catch (_) {}
+  }
 
   Ticket buyTicket({required String poiId, required DateTime date, required String slot, required int adults, required int children, required int total}) {
     final id = DateTime.now().microsecondsSinceEpoch.toString();
     final t = Ticket(id: id, poiId: poiId, date: date, slot: slot, adults: adults, children: children, total: total, code: 'DNTRIP-$poiId-${id.substring(id.length - 8)}');
     state = Wallet(tickets: [t, ...state.tickets], vouchers: state.vouchers);
+    if (ref.read(liveCatalogProvider)) {
+      ref.read(commerceApiProvider).createAndPayBooking(poiId: poiId, date: date, slot: slot, adults: adults, children: children).then((_) => refresh()).catchError((_) {});
+    }
     return t;
   }
 
@@ -359,19 +429,69 @@ final walletProvider = NotifierProvider<WalletController, Wallet>(WalletControll
 // ---------------------------------------------------------------------------
 
 class AppNotification {
-  const AppNotification({required this.kind, required this.title, required this.body, this.tripId, this.proposalId});
-  final String kind; // weather | event | voucher | system
+  const AppNotification({this.id, required this.kind, required this.title, required this.body, this.tripId, this.proposalId, this.read = false});
+  final String? id;
+  final String kind; // weather | event | voucher | system | verification | ...
   final String title;
   final String body;
   final String? tripId;
   final String? proposalId;
+  final bool read;
 }
+
+class ServerNotificationsController extends Notifier<List<AppNotification>> {
+  @override
+  List<AppNotification> build() {
+    final user = ref.watch(authProvider.select((a) => a.user?.id));
+    if (ref.watch(liveCatalogProvider) && user != null) {
+      Future.microtask(refresh);
+    }
+    return const [];
+  }
+
+  Future<void> refresh() async {
+    try {
+      final r = await ref.read(dioProvider).get<List<dynamic>>('/notifications');
+      if (!ref.mounted) return;
+      state = [
+        for (final raw in r.data ?? const [])
+          if (raw is Map<String, dynamic>)
+            AppNotification(
+              id: raw['id'] as String?,
+              kind: raw['kind'] as String? ?? 'system',
+              title: (raw['payload'] as Map?)?['title'] as String? ?? (raw['kind'] as String? ?? 'Notification'),
+              body: (raw['payload'] as Map?)?['body'] as String? ?? '',
+              tripId: (raw['payload'] as Map?)?['trip_id'] as String?,
+              read: raw['read'] == true,
+            ),
+      ];
+    } catch (_) {}
+  }
+
+  Future<void> markRead(String id) async {
+    state = [for (final n in state) n.id == id ? AppNotification(id: n.id, kind: n.kind, title: n.title, body: n.body, tripId: n.tripId, proposalId: n.proposalId, read: true) : n];
+    try {
+      await ref.read(dioProvider).post<void>('/notifications/$id:read');
+    } catch (_) {}
+  }
+
+  Future<void> markAllRead() async {
+    state = [for (final n in state) AppNotification(id: n.id, kind: n.kind, title: n.title, body: n.body, tripId: n.tripId, proposalId: n.proposalId, read: true)];
+    try {
+      await ref.read(dioProvider).post<void>('/notifications:read-all');
+    } catch (_) {}
+  }
+}
+
+final serverNotificationsProvider = NotifierProvider<ServerNotificationsController, List<AppNotification>>(ServerNotificationsController.new);
 
 final notificationsProvider = Provider<List<AppNotification>>((ref) {
   final trips = ref.watch(tripsProvider);
   final live = ref.watch(liveCatalogProvider);
+  final server = ref.watch(serverNotificationsProvider);
   final events = live ? ref.watch(catalogEventsProvider).value ?? const [] : const [];
   return [
+    ...server,
     for (final t in trips)
       for (final p in t.pendingProposals) AppNotification(kind: p.trigger, title: p.title, body: p.reason, tripId: t.id, proposalId: p.id),
     if (live)
@@ -383,6 +503,5 @@ final notificationsProvider = Provider<List<AppNotification>>((ref) {
         )
     else
       const AppNotification(kind: 'event', title: 'Dragon Bridge show this weekend', body: 'Fire & water show · Sat–Sun 21:00'),
-    const AppNotification(kind: 'voucher', title: '15% off at Ba Mua Mi Quang', body: 'Valid for lunch, 10:00–14:00. Claim it on the place page.'),
   ];
 });

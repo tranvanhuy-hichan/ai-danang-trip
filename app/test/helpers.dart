@@ -56,6 +56,17 @@ class FakeAuthApi implements AuthApi {
 
   @override
   Future<void> logout(String refreshToken) async => calls.add('logout');
+
+  @override
+  Future<String?> forgotPassword(String email) async {
+    calls.add('forgot:$email');
+    return 'dev-reset-token';
+  }
+
+  @override
+  Future<void> resetPassword({required String token, required String newPassword}) async {
+    calls.add('reset:$token');
+  }
 }
 
 class MemoryTokenStore implements TokenStore {

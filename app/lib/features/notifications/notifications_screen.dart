@@ -22,7 +22,16 @@ class NotificationsScreen extends ConsumerWidget {
         };
 
     return Scaffold(
-      appBar: AppBar(leading: IconButton(icon: const Icon(Icons.arrow_back_rounded), onPressed: () => context.pop()), title: Text(context.t(const LText('Notifications', 'Thông báo')))),
+      appBar: AppBar(
+        leading: IconButton(icon: const Icon(Icons.arrow_back_rounded), onPressed: () => context.pop()),
+        title: Text(context.t(const LText('Notifications', 'Thông báo'))),
+        actions: [
+          TextButton(
+            onPressed: () => ref.read(serverNotificationsProvider.notifier).markAllRead(),
+            child: Text(context.t(const LText('Mark all read', 'Đọc tất cả'))),
+          ),
+        ],
+      ),
       body: ListView.separated(
         itemCount: items.length,
         separatorBuilder: (_, _) => const Divider(indent: 20, endIndent: 20),
@@ -30,8 +39,12 @@ class NotificationsScreen extends ConsumerWidget {
           final n = items[i];
           final (icon, fg, bg) = style(n.kind);
           final actionable = n.tripId != null;
+          final unread = !n.read && (n.id != null || actionable);
           return InkWell(
-            onTap: actionable ? () => context.push('/trip/${n.tripId}') : null,
+            onTap: () {
+              if (n.id != null && !n.read) ref.read(serverNotificationsProvider.notifier).markRead(n.id!);
+              if (actionable) context.push('/trip/${n.tripId}');
+            },
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -45,7 +58,7 @@ class NotificationsScreen extends ConsumerWidget {
                     if (actionable) Padding(padding: const EdgeInsets.only(top: 8), child: Text(context.t(const LText('Review suggestion →', 'Xem đề xuất →')), style: const TextStyle(color: AppColors.accent, fontWeight: FontWeight.w700, fontSize: 13.5))),
                   ]),
                 ),
-                if (actionable) Container(width: 9, height: 9, margin: const EdgeInsets.only(top: 6), decoration: const BoxDecoration(color: AppColors.danger, shape: BoxShape.circle)),
+                if (unread) Container(width: 9, height: 9, margin: const EdgeInsets.only(top: 6), decoration: const BoxDecoration(color: AppColors.danger, shape: BoxShape.circle)),
               ]),
             ),
           );

@@ -8,6 +8,8 @@ from app.core.config import get_settings
 from app.core.errors import AppError
 from app.core.security import (
     create_access_token,
+    create_action_token,
+    decode_action_token,
     hash_password,
     hash_refresh_token,
     new_refresh_token,
@@ -141,3 +143,61 @@ def get_user(db: Session, user_id: str) -> User | None:
         return None
     user = db.get(User, uid)
     return user if user and user.deleted_at is None else None
+
+
+def forgot_password(db: Session, *, email: str) -> str | None:
+    user = _find_by_email(db, email)
+    if user is None or user.status != "active":
+        return None
+    token = create_action_token(str(user.id), "reset_password", ttl_minutes=30)
+    return token if get_settings().env != "prod" else None
+
+
+def reset_password(db: Session, *, token: str, new_password: str) -> None:
+    import jwt as pyjwt
+    try:
+        payload = decode_action_token(token, "reset_password")
+    except pyjwt.InvalidTokenError as e:
+        raise AppError("invalid_token", "Reset token is invalid or expired", 400) from e
+    user = get_user(db, payload["sub"])
+    if user is None:
+        raise AppError("invalid_token", "Reset token is invalid or expired", 400)
+    _ensure_active(user)
+    user.password_hash = hash_password(new_password)
+    db.execute(update(RefreshToken).where(RefreshToken.user_id == user.id, RefreshToken.revoked_at.is_(None)).values(revoked_at=_now()))
+    db.commit()
+
+
+def create_email_verification_token(user: User) -> str | None:
+    if not user.email or user.email_verified_at is not None:
+        return None
+    token = create_action_token(str(user.id), "verify_email", ttl_minutes=60 * 24)
+    return token if get_settings().env != "prod" else None
+
+
+def verify_email(db: Session, *, token: str) -> None:
+    import jwt as pyjwt
+    try:
+        payload = decode_action_token(token, "verify_email")
+    except pyjwt.InvalidTokenError as e:
+        raise AppError("invalid_token", "Verification token is invalid or expired", 400) from e
+    user = get_user(db, payload["sub"])
+    if user is None:
+        raise AppError("invalid_token", "Verification token is invalid or expired", 400)
+    if user.email_verified_at is None:
+        user.email_verified_at = _now()
+        db.commit()
+
+
+def upgrade_guest(db: Session, *, user: User, name: str, email: str, password: str) -> TokenOut:
+    if not user.is_guest:
+        raise AppError("not_guest", "Only guest accounts can be upgraded", 400)
+    email = email.lower()
+    if _find_by_email(db, email):
+        raise AppError("email_taken", "An account with this email already exists", 409)
+    user.email = email
+    user.password_hash = hash_password(password)
+    user.display_name = name
+    user.is_guest = False
+    db.add(user)
+    return issue_tokens(db, user)

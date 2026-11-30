@@ -5,7 +5,20 @@ from app.core.db import get_db
 from app.core.ratelimit import login_limiter
 
 from . import service
-from .schemas import GoogleIn, GuestIn, LoginIn, RefreshIn, RegisterIn, TokenOut
+from .deps import current_user
+from .models import User
+from .schemas import (
+    ForgotPasswordIn,
+    GoogleIn,
+    GuestIn,
+    GuestUpgradeIn,
+    LoginIn,
+    RefreshIn,
+    RegisterIn,
+    ResetPasswordIn,
+    TokenOut,
+    VerifyEmailIn,
+)
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -46,3 +59,36 @@ def guest(body: GuestIn, db: Session = Depends(get_db)):
 @router.post("/oauth/google", response_model=TokenOut)
 def google(body: GoogleIn, db: Session = Depends(get_db)):
     return service.login_with_google(db, id_token=body.id_token, role=body.role, language=body.language)
+
+
+@router.post("/forgot-password")
+def forgot_password(body: ForgotPasswordIn, db: Session = Depends(get_db)):
+    token = service.forgot_password(db, email=body.email)
+    out: dict = {"status": "ok"}
+    if token is not None:
+        out["dev_token"] = token
+    return out
+
+
+@router.post("/reset-password", status_code=204)
+def reset_password(body: ResetPasswordIn, db: Session = Depends(get_db)):
+    service.reset_password(db, token=body.token, new_password=body.new_password)
+
+
+@router.post("/resend-verification")
+def resend_verification(user: User = Depends(current_user)):
+    token = service.create_email_verification_token(user)
+    out: dict = {"status": "ok"}
+    if token is not None:
+        out["dev_token"] = token
+    return out
+
+
+@router.post("/verify-email", status_code=204)
+def verify_email(body: VerifyEmailIn, db: Session = Depends(get_db)):
+    service.verify_email(db, token=body.token)
+
+
+@router.post("/guest:upgrade", response_model=TokenOut)
+def upgrade_guest(body: GuestUpgradeIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    return service.upgrade_guest(db, user=user, name=body.name, email=body.email, password=body.password)

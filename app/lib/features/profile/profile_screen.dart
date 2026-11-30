@@ -78,6 +78,7 @@ class ProfileScreen extends ConsumerWidget {
           tile(Icons.confirmation_number_outlined, context.t(const LText('Tickets & vouchers', 'Vé & voucher')), badge: wallet > 0 ? '$wallet' : null, onTap: () => context.push('/wallet')),
           tile(Icons.notifications_none_rounded, context.t(const LText('Notifications', 'Thông báo')), onTap: () => context.push('/notifications')),
           tile(Icons.language_rounded, l10n.language, subtitle: lang.nativeName, onTap: () => showLanguageSheet(context)),
+          tile(Icons.manage_accounts_outlined, context.t(const LText('Account & privacy', 'Tài khoản & quyền riêng tư')), onTap: () => context.push('/me/settings')),
           tile(Icons.photo_library_outlined, l10n.photoCredits, onTap: () => _showCredits(context, l10n)),
           tile(Icons.logout_rounded, l10n.logout, color: AppColors.danger, onTap: () => ref.read(authProvider.notifier).signOut()),
         ]),

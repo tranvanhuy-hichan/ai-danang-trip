@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:latlong2/latlong.dart';
 
+import '../../core/auth/auth_controller.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/merchant_store.dart';
 import '../../data/poi_utils.dart';
 import '../../shared/lang.dart';
 import '../../shared/widgets/app_button.dart';
+import '../../shared/widgets/map_tiles.dart';
 import '../../shared/widgets/photo.dart';
 import '../../shared/widgets/poi_card.dart' show PhotoTag;
 
@@ -30,6 +34,8 @@ class _PlaceFormScreenState extends ConsumerState<PlaceFormScreen> {
   TimeOfDay _close = const TimeOfDay(hour: 22, minute: 0);
   final _amenities = <String>{};
   final _photos = <String>[]; // URL Cloudinary, ảnh đầu là ảnh bìa
+  double _lat = 16.0544;
+  double _lng = 108.2200;
   int _uploading = 0;
   bool _saving = false;
   static const _maxPhotos = 6;
@@ -48,13 +54,29 @@ class _PlaceFormScreenState extends ConsumerState<PlaceFormScreen> {
     _close = _parse(p.close);
     _amenities.addAll(p.amenities);
     _photos.addAll(p.photos);
+    if (p.lat != null) _lat = p.lat!;
+    if (p.lng != null) _lng = p.lng!;
   }
 
   TimeOfDay _parse(String hhmm) {
     final parts = hhmm.split(':');
     return TimeOfDay(hour: int.parse(parts[0]), minute: int.parse(parts[1]));
   }
-  static const _types = [('restaurant', LText('Restaurant', 'Nhà hàng')), ('cafe', LText('Cafe', 'Quán cà phê')), ('attraction', LText('Attraction', 'Điểm tham quan')), ('craft_village', LText('Craft village', 'Làng nghề'))];
+  static const _types = [
+    ('restaurant', LText('Restaurant', 'Nhà hàng')),
+    ('cafe', LText('Cafe', 'Quán cà phê')),
+    ('attraction', LText('Attraction', 'Điểm tham quan')),
+    ('craft_village', LText('Craft village', 'Làng nghề')),
+    ('hotel', LText('Hotel', 'Khách sạn')),
+    ('spa', LText('Spa', 'Spa')),
+    ('shopping', LText('Shopping', 'Mua sắm')),
+    ('beach', LText('Beach', 'Biển')),
+    ('temple', LText('Temple', 'Chùa / Đền')),
+    ('museum', LText('Museum', 'Bảo tàng')),
+    ('market', LText('Market', 'Chợ')),
+    ('activity', LText('Activity', 'Hoạt động')),
+    ('other', LText('Other', 'Khác')),
+  ];
 
   @override
   void dispose() {
@@ -105,7 +127,7 @@ class _PlaceFormScreenState extends ConsumerState<PlaceFormScreen> {
     }
   }
 
-  Future<void> _submit() async {
+  Future<void> _submit({bool submit = true}) async {
     final old = widget.existing;
     final place = MerchantPlace(
       id: old?.id,
@@ -118,14 +140,22 @@ class _PlaceFormScreenState extends ConsumerState<PlaceFormScreen> {
       close: _fmt(_close),
       priceLevel: _price,
       amenities: _amenities,
+      lat: _lat,
+      lng: _lng,
     );
     setState(() => _saving = true);
     try {
-      await ref.read(merchantPlacesProvider.notifier).save(place);
+      if (ref.read(authProvider).isMerchant) {
+        await ref.read(merchantPlacesProvider.notifier).save(place, submit: submit);
+      } else {
+        await ref.read(placesApiProvider).save(place, submit: submit);
+      }
       if (!mounted) return;
       final messenger = ScaffoldMessenger.of(context);
-      final text = old == null ? const LText('Submitted for review', 'Đã gửi xét duyệt') : const LText('Saved', 'Đã lưu thay đổi');
-      context.pop();
+      final text = !submit
+          ? const LText('Saved as draft', 'Đã lưu bản nháp')
+          : (old == null ? const LText('Submitted for review', 'Đã gửi xét duyệt') : const LText('Saved', 'Đã lưu thay đổi'));
+      context.pop(true);
       messenger.showSnackBar(SnackBar(content: Text(text.of(context.lang))));
     } catch (_) {
       if (mounted) {
@@ -155,6 +185,29 @@ class _PlaceFormScreenState extends ConsumerState<PlaceFormScreen> {
         ]),
         const SizedBox(height: 14),
         TextField(controller: _address, onChanged: (_) => setState(() {}), decoration: InputDecoration(labelText: context.t(const LText('Address / area', 'Địa chỉ / khu vực')), prefixIcon: const Icon(Icons.place_outlined))),
+        const SizedBox(height: 14),
+        Text('${context.t(const LText('Pin on map', 'Ghim vị trí trên bản đồ'))} (${_lat.toStringAsFixed(4)}, ${_lng.toStringAsFixed(4)})', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 8),
+        SizedBox(
+          height: 160,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(AppRadius.medium),
+            child: FlutterMap(
+              options: MapOptions(
+                initialCenter: LatLng(_lat, _lng),
+                initialZoom: 14,
+                onTap: (_, pt) => setState(() {
+                  _lat = pt.latitude;
+                  _lng = pt.longitude;
+                }),
+              ),
+              children: [
+                osmTileLayer(),
+                MarkerLayer(markers: [Marker(point: LatLng(_lat, _lng), width: 36, height: 36, child: const Icon(Icons.location_on_rounded, color: AppColors.accent, size: 36))]),
+              ],
+            ),
+          ),
+        ),
         const SizedBox(height: 14),
         TextField(controller: _desc, onChanged: (_) => setState(() {}), minLines: 3, maxLines: 5, decoration: InputDecoration(labelText: context.t(const LText('Description (20+ characters)', 'Mô tả (từ 20 ký tự)')))),
         const SizedBox(height: 20),
@@ -217,7 +270,11 @@ class _PlaceFormScreenState extends ConsumerState<PlaceFormScreen> {
           ]),
         ),
         const SizedBox(height: 26),
-        PrimaryButton(label: context.t(widget.existing == null ? const LText('Submit for review', 'Gửi xét duyệt') : const LText('Save changes', 'Lưu thay đổi')), onPressed: _canSubmit ? _submit : null),
+        PrimaryButton(label: context.t(widget.existing == null ? const LText('Submit for review', 'Gửi xét duyệt') : const LText('Save changes', 'Lưu thay đổi')), onPressed: _canSubmit ? () => _submit(submit: true) : null),
+        if (widget.existing == null) ...[
+          const SizedBox(height: 8),
+          OutlinedButton(onPressed: _canSubmit ? () => _submit(submit: false) : null, child: Text(context.t(const LText('Save as draft', 'Lưu bản nháp')))),
+        ],
         const SizedBox(height: 8),
         Text(context.t(const LText('An admin checks every place before it is shown to travellers.', 'Quản trị viên kiểm tra từng địa điểm trước khi hiển thị cho du khách.')), textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted, fontSize: 12.5)),
       ]),

@@ -141,6 +141,29 @@ class MerchantPlacesScreen extends ConsumerWidget {
                               icon: const Icon(Icons.edit_outlined, size: 18),
                               label: Text(context.t(const LText('Edit', 'Sửa'))),
                             ),
+                            OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40)),
+                              onPressed: () => _showPricesSheet(context, ref, p),
+                              icon: const Icon(Icons.receipt_long_outlined, size: 18),
+                              label: Text(context.t(const LText('Menu / Prices', 'Bảng giá'))),
+                            ),
+                            if (p.status == PlaceStatus.draft)
+                              FilledButton.icon(
+                                style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
+                                onPressed: () => _run(context, () => ref.read(merchantPlacesProvider.notifier).submitDraft(p.id!), const LText('Submitted for review', 'Đã gửi duyệt')),
+                                icon: const Icon(Icons.send_rounded, size: 16),
+                                label: Text(context.t(const LText('Submit', 'Gửi duyệt'))),
+                              ),
+                            if (p.status == PlaceStatus.approved)
+                              PopupMenuButton<String>(
+                                onSelected: (v) => _run(context, () => ref.read(merchantPlacesProvider.notifier).setStatusNow(p.id!, v), const LText('Status updated', 'Đã cập nhật trạng thái')),
+                                itemBuilder: (_) => [
+                                  PopupMenuItem(value: 'open', child: Text(context.t(const LText('Open normally', 'Mở bình thường')))),
+                                  PopupMenuItem(value: 'closed_today', child: Text(context.t(const LText('Closed today', 'Tạm đóng hôm nay')))),
+                                  PopupMenuItem(value: 'sold_out', child: Text(context.t(const LText('Sold out / Full', 'Hết chỗ / Hết món')))),
+                                ],
+                                child: Chip(label: Text(p.statusNow == 'open' ? context.t(const LText('Status: Open', 'Đang mở')) : (p.statusNow == 'closed_today' ? context.t(const LText('Closed today', 'Tạm đóng')) : context.t(const LText('Sold out', 'Hết chỗ'))))),
+                              ),
                             TextButton.icon(
                               style: TextButton.styleFrom(minimumSize: const Size(0, 40), foregroundColor: AppColors.danger),
                               onPressed: () async {
@@ -160,6 +183,64 @@ class MerchantPlacesScreen extends ConsumerWidget {
       ),
     );
   }
+}
+
+Future<void> _showPricesSheet(BuildContext context, WidgetRef ref, MerchantPlace place) async {
+  if (place.id == null) return;
+  final api = ref.read(merchantApiProvider);
+  var items = await api.prices(place.id!);
+  if (!context.mounted) return;
+  final nameCtrl = TextEditingController();
+  final amtCtrl = TextEditingController();
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (c) => StatefulBuilder(
+      builder: (c, setSt) => Padding(
+        padding: EdgeInsets.fromLTRB(20, 4, 20, 20 + MediaQuery.viewInsetsOf(c).bottom),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('${c.t(const LText('Menu / Prices', 'Bảng giá / Thực đơn'))} · ${place.name}', style: Theme.of(c).textTheme.titleMedium),
+          const SizedBox(height: 12),
+          for (final it in items)
+            ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              title: Text('${it['name']}', style: const TextStyle(fontWeight: FontWeight.w600)),
+              subtitle: Text('${it['kind']} · ${it['amount']}đ'),
+              trailing: IconButton(
+                icon: const Icon(Icons.delete_outline, color: AppColors.danger, size: 18),
+                onPressed: () async {
+                  await api.deletePrice(place.id!, it['id'] as String);
+                  items = await api.prices(place.id!);
+                  setSt(() {});
+                },
+              ),
+            ),
+          const Divider(),
+          Row(children: [
+            Expanded(flex: 2, child: TextField(controller: nameCtrl, decoration: InputDecoration(labelText: c.t(const LText('Item name', 'Tên món / vé'))))),
+            const SizedBox(width: 8),
+            Expanded(child: TextField(controller: amtCtrl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: c.t(const LText('Price', 'Giá (đ)'))))),
+            const SizedBox(width: 8),
+            FilledButton(
+              style: FilledButton.styleFrom(minimumSize: const Size(52, 48)),
+              onPressed: () async {
+                final amt = int.tryParse(amtCtrl.text.trim()) ?? 0;
+                if (nameCtrl.text.trim().isEmpty) return;
+                await api.addPrice(place.id!, {'kind': 'dish', 'name': nameCtrl.text.trim(), 'amount': amt});
+                nameCtrl.clear();
+                amtCtrl.clear();
+                items = await api.prices(place.id!);
+                setSt(() {});
+              },
+              child: const Icon(Icons.add_rounded),
+            ),
+          ]),
+        ]),
+      ),
+    ),
+  );
 }
 
 class _Metric extends StatelessWidget {

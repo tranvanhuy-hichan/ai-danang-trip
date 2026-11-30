@@ -213,6 +213,129 @@ class HomeScreen extends ConsumerWidget {
             ),
           ),
 
+          // ---- Sự kiện sắp diễn ra (gợi ý gần đến ngày) -------------------------
+          Builder(builder: (context) {
+            final events = ref.watch(catalogEventsProvider).value ?? const [];
+            if (events.isEmpty) return const SizedBox.shrink();
+            final today = DateTime.now();
+            final todayDate = DateTime(today.year, today.month, today.day);
+            return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const SizedBox(height: 16),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Text(context.t(const LText('Upcoming events', 'Sự kiện sắp diễn ra')), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                height: 102,
+                child: ListView.separated(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  scrollDirection: Axis.horizontal,
+                  itemCount: events.length > 8 ? 8 : events.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 10),
+                  itemBuilder: (_, i) {
+                    final e = events[i];
+                    final d = DateTime.tryParse('${e['date']}');
+                    final diff = d == null ? 0 : DateTime(d.year, d.month, d.day).difference(todayDate).inDays;
+                    final badge = diff <= 0
+                        ? context.t(const LText('Today', 'Hôm nay'))
+                        : (diff == 1 ? context.t(const LText('Tomorrow', 'Ngày mai')) : context.t(LText('In $diff days', 'Còn $diff ngày')));
+                    final slug = e['poi_slug'] as String?;
+                    return InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: slug == null ? null : () => context.push('/poi/$slug'),
+                      child: Container(
+                        width: 230,
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(color: AppColors.sunSoft, borderRadius: BorderRadius.circular(14)),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Row(children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(6)),
+                              child: Text(badge, style: const TextStyle(color: AppColors.sun, fontWeight: FontWeight.w800, fontSize: 11)),
+                            ),
+                            const Spacer(),
+                            Text('${e['from'] ?? ''}', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.muted)),
+                          ]),
+                          const Spacer(),
+                          Text('${e['title'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                          if (slug != null)
+                            Text(context.t(const LText('View place →', 'Xem địa điểm →')), style: const TextStyle(color: AppColors.accent, fontSize: 11.5, fontWeight: FontWeight.w600)),
+                        ]),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ]);
+          }),
+
+          // ---- Cẩm nang Đà Nẵng (Editorial Articles) ---------------------------
+          Builder(builder: (context) {
+            final articles = ref.watch(catalogArticlesProvider).value ?? const [];
+            if (articles.isEmpty) return const SizedBox.shrink();
+            return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const SizedBox(height: 16),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Text(context.t(const LText('Da Nang guides', 'Cẩm nang Đà Nẵng')), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                height: 112,
+                child: ListView.separated(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  scrollDirection: Axis.horizontal,
+                  itemCount: articles.length > 8 ? 8 : articles.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 10),
+                  itemBuilder: (_, i) {
+                    final a = articles[i];
+                    return InkWell(
+                      borderRadius: BorderRadius.circular(AppRadius.medium),
+                      onTap: () => showModalBottomSheet<void>(
+                        context: context,
+                        isScrollControlled: true,
+                        showDragHandle: true,
+                        builder: (c) => DraggableScrollableSheet(
+                          expand: false,
+                          initialChildSize: 0.65,
+                          builder: (_, ctrl) => ListView(
+                            controller: ctrl,
+                            padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+                            children: [
+                              Text('${a['title'] ?? ''}', style: Theme.of(c).textTheme.titleLarge),
+                              const SizedBox(height: 12),
+                              Text('${a['body'] ?? ''}', style: const TextStyle(fontSize: 15, height: 1.6)),
+                            ],
+                          ),
+                        ),
+                      ),
+                      child: Container(
+                        width: 240,
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: AppColors.surface,
+                          border: Border.all(color: AppColors.line),
+                          borderRadius: BorderRadius.circular(AppRadius.medium),
+                        ),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                            decoration: BoxDecoration(color: AppColors.accentSoft, borderRadius: BorderRadius.circular(6)),
+                            child: Text('${a['kind'] ?? 'guide'}'.toUpperCase(), style: const TextStyle(color: AppColors.accent, fontWeight: FontWeight.w700, fontSize: 10.5)),
+                          ),
+                          const Spacer(),
+                          Text('${a['title'] ?? ''}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                        ]),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ]);
+          }),
+
           // ---- Tiếp tục chuyến đi ----------------------------------------------------
           if (continueTrip != null) ...[
             const SizedBox(height: 12),

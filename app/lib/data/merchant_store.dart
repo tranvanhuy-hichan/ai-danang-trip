@@ -29,6 +29,9 @@ class MerchantPlace {
     this.priceLevel = 2,
     this.amenities = const {},
     this.status = PlaceStatus.pending,
+    this.statusNow = 'open',
+    this.lat,
+    this.lng,
     this.rejectReason,
     this.views = 0,
     this.saves = 0,
@@ -38,7 +41,7 @@ class MerchantPlace {
   final String? id; // null khi chưa lưu
   final String? slug;
   final String name;
-  final String type; // restaurant | cafe | attraction | craft_village
+  final String type; // restaurant | cafe | attraction | craft_village | ...
   final String address;
   final String description;
   final List<String> photos; // URL Cloudinary; ảnh đầu là ảnh bìa
@@ -47,6 +50,9 @@ class MerchantPlace {
   final int priceLevel;
   final Set<String> amenities;
   final PlaceStatus status;
+  final String statusNow; // open | closed_today | sold_out
+  final double? lat;
+  final double? lng;
   final String? rejectReason;
   final int views;
   final int saves;
@@ -67,10 +73,16 @@ class MerchantPlace {
         priceLevel: j['price_level'] as int? ?? 2,
         amenities: Set<String>.from(j['amenities'] as List? ?? const []),
         status: _status(j['status'] as String?),
+        statusNow: j['status_now'] as String? ?? 'open',
+        lat: (j['lat'] as num?)?.toDouble(),
+        lng: (j['lng'] as num?)?.toDouble(),
         rejectReason: j['reject_reason'] as String?,
+        views: j['views'] as int? ?? 0,
+        saves: j['saves'] as int? ?? 0,
+        adds: j['adds'] as int? ?? 0,
       );
 
-  Map<String, dynamic> toJson() => {
+  Map<String, dynamic> toJson({bool submit = true}) => {
         'name': name,
         'type': type,
         'address': address,
@@ -80,6 +92,9 @@ class MerchantPlace {
         'close': close,
         'amenities': amenities.toList(),
         'photos': photos,
+        if (lat != null) 'lat': lat,
+        if (lng != null) 'lng': lng,
+        'submit': submit,
       };
 }
 
@@ -92,10 +107,20 @@ class PlacesApi {
     return r.data!.map((e) => MerchantPlace.fromJson(Map<String, dynamic>.from(e as Map))).toList();
   }
 
-  Future<MerchantPlace> save(MerchantPlace p) async {
+  Future<MerchantPlace> save(MerchantPlace p, {bool submit = true}) async {
     final r = p.id == null
-        ? await _dio.post<Map<String, dynamic>>('/places', data: p.toJson())
-        : await _dio.put<Map<String, dynamic>>('/places/${p.id}', data: p.toJson());
+        ? await _dio.post<Map<String, dynamic>>('/places', data: p.toJson(submit: submit))
+        : await _dio.put<Map<String, dynamic>>('/places/${p.id}', data: p.toJson(submit: submit));
+    return MerchantPlace.fromJson(r.data!);
+  }
+
+  Future<MerchantPlace> submitDraft(String id) async {
+    final r = await _dio.post<Map<String, dynamic>>('/places/$id:submit');
+    return MerchantPlace.fromJson(r.data!);
+  }
+
+  Future<MerchantPlace> setStatusNow(String id, String statusNow) async {
+    final r = await _dio.patch<Map<String, dynamic>>('/places/$id/status-now', data: {'status_now': statusNow});
     return MerchantPlace.fromJson(r.data!);
   }
 
@@ -141,9 +166,19 @@ class MerchantPlacesController extends Notifier<List<MerchantPlace>> {
     }
   }
 
-  Future<void> save(MerchantPlace p) async {
-    final saved = await ref.read(placesApiProvider).save(p);
+  Future<void> save(MerchantPlace p, {bool submit = true}) async {
+    final saved = await ref.read(placesApiProvider).save(p, submit: submit);
     state = [saved, ...state.where((x) => x.id != saved.id)];
+  }
+
+  Future<void> submitDraft(String id) async {
+    final updated = await ref.read(placesApiProvider).submitDraft(id);
+    state = [for (final p in state) p.id == id ? updated : p];
+  }
+
+  Future<void> setStatusNow(String id, String statusNow) async {
+    final updated = await ref.read(placesApiProvider).setStatusNow(id, statusNow);
+    state = [for (final p in state) p.id == id ? updated : p];
   }
 
   Future<void> remove(String id) async {
@@ -159,3 +194,45 @@ class MerchantPlacesController extends Notifier<List<MerchantPlace>> {
 }
 
 final merchantPlacesProvider = NotifierProvider<MerchantPlacesController, List<MerchantPlace>>(MerchantPlacesController.new);
+
+class MerchantApi {
+  MerchantApi(this._dio);
+  final Dio _dio;
+
+  Future<Map<String, dynamic>> overview() async => (await _dio.get<Map<String, dynamic>>('/merchant/overview')).data ?? {};
+  Future<List<Map<String, dynamic>>> insights() async =>
+      ((await _dio.get<Map<String, dynamic>>('/merchant/insights')).data?['insights'] as List? ?? []).cast<Map<String, dynamic>>();
+
+  Future<Map<String, dynamic>> getVerification() async => (await _dio.get<Map<String, dynamic>>('/merchant/verification')).data ?? {};
+  Future<void> submitVerification({required String businessName, String? taxCode, String? phone, required List<Map<String, String>> documents}) =>
+      _dio.post<void>('/merchant/verification', data: {
+        'business_name': businessName,
+        if (taxCode != null && taxCode.isNotEmpty) 'tax_code': taxCode,
+        if (phone != null && phone.isNotEmpty) 'phone': phone,
+        'documents': documents,
+      });
+
+  Future<List<Map<String, dynamic>>> vouchers() async => ((await _dio.get<List<dynamic>>('/merchant/vouchers')).data ?? []).cast<Map<String, dynamic>>();
+  Future<void> createVoucher(Map<String, dynamic> body) => _dio.post<void>('/merchant/vouchers', data: body);
+  Future<void> deleteVoucher(String id) => _dio.delete<void>('/merchant/vouchers/$id');
+  Future<Map<String, dynamic>> redeemVoucher(String qrToken) async =>
+      (await _dio.post<Map<String, dynamic>>('/merchant/vouchers:redeem', data: {'qr_token': qrToken})).data ?? {};
+
+  Future<List<Map<String, dynamic>>> ticketTypes() async => ((await _dio.get<List<dynamic>>('/merchant/ticket-types')).data ?? []).cast<Map<String, dynamic>>();
+  Future<void> createTicketType(Map<String, dynamic> body) => _dio.post<void>('/merchant/ticket-types', data: body);
+  Future<Map<String, dynamic>> checkinBooking(String qrToken) async =>
+      (await _dio.post<Map<String, dynamic>>('/merchant/bookings:check-in', data: {'qr_token': qrToken})).data ?? {};
+
+  Future<List<Map<String, dynamic>>> campaigns() async => ((await _dio.get<List<dynamic>>('/merchant/campaigns')).data ?? []).cast<Map<String, dynamic>>();
+  Future<void> createCampaign(Map<String, dynamic> body) => _dio.post<void>('/merchant/campaigns', data: body);
+
+  Future<List<Map<String, dynamic>>> events() async => ((await _dio.get<List<dynamic>>('/merchant/events')).data ?? []).cast<Map<String, dynamic>>();
+  Future<void> createEvent(Map<String, dynamic> body) => _dio.post<void>('/merchant/events', data: body);
+  Future<void> deleteEvent(String id) => _dio.delete<void>('/merchant/events/$id');
+
+  Future<List<Map<String, dynamic>>> prices(String poiId) async => ((await _dio.get<List<dynamic>>('/merchant/pois/$poiId/prices')).data ?? []).cast<Map<String, dynamic>>();
+  Future<void> addPrice(String poiId, Map<String, dynamic> body) => _dio.post<void>('/merchant/pois/$poiId/prices', data: body);
+  Future<void> deletePrice(String poiId, String priceId) => _dio.delete<void>('/merchant/pois/$poiId/prices/$priceId');
+}
+
+final merchantApiProvider = Provider((ref) => MerchantApi(ref.watch(dioProvider)));
